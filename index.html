@@ -51,6 +51,15 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .tools button:hover{background:var(--soft)}
 .tools button.on{background:var(--acc);color:#fff}
 .tools hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.tools button.cat{position:relative}
+.tools button.cat:after{content:"";position:absolute;right:5px;bottom:5px;border:4px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor;opacity:.55}
+#fly{position:absolute;padding:6px;display:flex;flex-direction:column;min-width:200px;max-height:calc(100% - 120px);overflow-y:auto;z-index:30}
+#fly small{color:var(--mute);padding:6px 12px 4px;font-weight:800;font-size:12px;letter-spacing:.3px}
+#fly button{height:48px;display:flex;align-items:center;gap:12px;padding:0 12px;border-radius:10px;font-weight:700;text-align:left;color:var(--ink)}
+#fly button:hover{background:var(--soft)}
+#fly button.on{background:var(--acc);color:#fff}
+#fly button svg{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#fly hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
 #chips{position:absolute;top:calc(70px + var(--sat));right:calc(10px + var(--sar));display:flex;flex-direction:column;align-items:flex-end;gap:6px}
 #vwrap{display:flex;flex-direction:column;align-items:center;gap:4px;margin:2px 2px 4px 0}
 #vcube{position:relative;width:76px;height:76px;touch-action:none;cursor:grab}
@@ -239,23 +248,28 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
 
   <nav class="tools card" aria-label="Araçlar">
     <button data-tool="select" class="on"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6.2 1.8L10 19z"/></svg>Seç</button>
+    <hr>
+    <button class="cat" data-cat="ciz"></button>
+    <button class="cat" data-cat="ekle"></button>
+    <button class="cat" data-cat="bic"></button>
+    <button class="cat" data-cat="mon"></button>
+    <button class="cat" data-cat="olc"></button>
+  </nav>
+  <div id="toolStore" hidden>
     <button data-tool="rect"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Dikdörtgen</button>
     <button data-tool="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r=".6"/></svg>Daire</button>
     <button data-tool="line"><svg viewBox="0 0 24 24"><path d="M4 18L9 6l6 9 5-7"/><circle cx="4" cy="18" r="1.4"/><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="15" r="1.4"/><circle cx="20" cy="8" r="1.4"/></svg>Çizgi</button>
     <button data-tool="free"><svg viewBox="0 0 24 24"><path d="M3 19c3-1 4-6 7-6s2 5 5 5 4-4 6-6"/><path d="M15 4l5 5-2 2-5-5z"/></svg>Kalemle çiz</button>
     <button data-tool="text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Yazı</button>
-    <hr>
     <button data-tool="screw"><svg viewBox="0 0 24 24"><path d="M8 3h8v3H8z"/><path d="M10 6v12l2 3 2-3V6"/><path d="M10 9l4 1.5M10 12l4 1.5M10 15l4 1.5"/></svg>Vidala</button>
     <button data-tool="tex"><svg viewBox="0 0 24 24"><path d="M7 4l3 1.7v3.6L7 11 4 9.3V5.7z"/><path d="M14 4l3 1.7v3.6L14 11l-3-1.7V5.7z"/><path d="M10.5 11l3 1.7v3.6l-3 1.7-3-1.7v-3.6z"/><path d="M17.5 11l3 1.7v3.6"/></svg>Desen</button>
     <button data-tool="bool"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Birleştir</button>
     <button data-tool="split"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M2 14h3M8 14h3M14 14h3M20 14h2" stroke-dasharray="0"/></svg>Ayır</button>
     <button data-tool="mate"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="10" height="8" rx="1"/><rect x="11" y="3" width="10" height="8" rx="1"/><path d="M16 11v4l-3 0"/><path d="M14.5 13.5L13 15l1.5 1.5"/></svg>Geçir</button>
-    <hr>
     <button data-tool="measure"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>Ölç</button>
     <button data-tool="hole"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Delik</button>
-    <hr>
-    <button id="bAdd" title="Parça ekle" aria-label="Parça ekle"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Ekle</button>
-  </nav>
+  </div>
+  <div id="fly" class="card" hidden role="menu"></div>
 
   <div id="prims" hidden>
     <button data-prim="box"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>Kutu</button>
@@ -296,7 +310,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.6</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.7</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -1536,7 +1550,7 @@ async function applyEdit() {
 function backToSelect() {
   if (tool === 'select') return;
   if (draft || fs) { fs = null; clearDraft(); }
-  tool = 'select'; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === 'select'));
+  tool = 'select'; document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === 'select')); updCats();
 }
 async function commitOp(op) {
   setBusy(true); await waitPaint();
@@ -2469,8 +2483,8 @@ const HELP = [
   { id: 'export', t: '3D yazıcıya gönder', d: 'STL / STEP', g: 'tap', s: ['Küp menüsünden <b>yazıcı tablanı</b> seç (Snapmaker U1 hazır). Sığmayan parça kırmızı uyarı verir.', 'İndir düğmesi → <b>3MF (çok renkli)</b>: parçalara verdiğin renkler ayrı parça ve ayrı filament olarak gelir (renkleri katman düğmesinden ver).', 'Dilimleyicin renkleri almazsa <b>Renklere ayrı STL (ZIP)</b>: her renk ayrı dosya; hepsini birlikte açıp “tek parça” olarak yükle.', '<b>STL (tek renk)</b>: tüm model tek dosyada.', '<b>STEP</b>: başka CAD programlarında açmak için.'] },
   { id: 'text', t: 'Yazı kabartma ve kazıma', d: 'İsim, numara, etiket', g: 'tap', s: ['Soldan <b>Yazı</b> aracını seç ya da bir yüzeye dokunup <b>Yazı yaz</b>.', 'Yazının ortası olacak yere dokun, metni yaz; yükseklik, derinlik ve açıyı ver.', 'Parçanın yüzeyindeyse <b>Kabart</b> ya da <b>Kaz</b> seç. Zemine yazarsan ayrı bir yazı parçası olur.', 'Türkçe karakterler (ç, ğ, ı, İ, ö, ş, ü) desteklenir.'] },
   { id: 'pipe', t: 'Boru ve geçiş (huni)', d: 'Yol boyunca süpürme, iki şekil arası', g: 'drag', s: ['<b>Boru:</b> Çizgi aracıyla bir yol çiz (en az 2 nokta), üst şeritten <b>Boru yap</b>. Dış çap, iç çap (0 = dolu) ve köşe yarıçapını ver. Kulp, kablo kanalı, boru dirseği için.', '<b>Geçiş:</b> <b>+</b> → <b>Geçiş (huni)</b>. Alt ve üst şekli (daire, kare, altıgen) ve ölçülerini seç; <b>İçi boş</b> ile huni ya da adaptör olur.'] },
-  { id: 'tools2', t: 'Vidala, Birleştir, Ayır, Geçir', d: 'Sol menüdeki montaj araçları', g: 'tap', s: ['<b>Vidala:</b> Deliğin ağzına (yuvarlak kenar) dokun. Delik çapına uygun metrik cıvata, parçanın kalınlığına uygun boyla deliğe oturur. Boyutu, boyu ya da somunu panelden değiştir.', '<b>Birleştir:</b> İlk parçaya dokun, üstten Birleştir / Çıkar / Kesiştir seç, sonra ikinci parçaya dokun.', '<b>Ayır:</b> Parçaya dokun, kesme yönünü ve yerini seç; mavi düzlemden ikiye ayrılır (ör. kapak ve gövde).', '<b>Geçir:</b> Taşınacak parçanın yüzeyine dokun, sonra oturacağı yüzeye: yüz yüze oturur. Delik ağzına dokunursan eksenleri hizalar (mil-delik).', '<b>Deliğe sok:</b> Geçir aracıyla bir cıvataya dokun (ya da cıvatayı seçip <b>Deliğe sok</b>), sonra deliğin ağzına dokun. Cıvata başı yüzeye oturacak şekilde deliğe girer; geçip geçmediği, ne kadar boşluk kaldığı ve ucunun ne kadar çıktığı yazar.', 'Her işlemden sonra program kendiliğinden <b>Seç</b> aracına döner.', '<b>Birden çok parça:</b> Bilgisayarda Shift basılıyken parçalara tıkla. Telefonda parça panelinden <b>Çoklu seç</b>, sonra parçalara dokun. Hepsini birlikte taşı, kopyala, birleştir, sil, renklendir.', '<b>Çakışanı kes:</b> Bir çizimi yükseltirken bu açıksa, yeni katı girdiği parçaları keser. Sonra yeni katıyı silsen de kesilen yer boş kalır.'] },
-  { id: 'texture', t: 'Yüzey deseni', d: 'Petek, elmas tırtıl, nokta, çizgi, dalga', g: 'tap', s: ['Soldaki <b>Desen</b> aracını seç ya da bir yüzeye dokunup üst şeritten <b>Desen</b> düğmesine bas. Düz yüzeylerde ve silindirlerde (bardak, sap, düğme) çalışır.', 'Desen türünü seç: <b>Petek</b>, <b>Elmas</b> (tırtıl), <b>Kare</b>, <b>Nokta</b>, <b>Çizgi</b>, <b>Dalga</b>. <b>Kabart</b> dışarı, <b>Kaz</b> içeri yapar.', 'Hücre boyu, aralık, derinlik ve kenar payını ver. Düz yüzeyde desene açı da verebilirsin. Üst şeritte kaç hücre olduğu yazar.', 'Silindirde <b>Çizgi</b> eksen boyunca kaburga yapar (tutma yeri). 1500 hücreden sık desenler engellenir; telefonda hesaplama birkaç saniye sürebilir.', 'Baskı ipucu: 0,4 mm memeyle hücre ve aralığı en az 0,8 mm, derinliği en az 0,4 mm tut.'] },
+  { id: 'tools2', t: 'Vidala, Birleştir, Ayır, Geçir', d: 'Sol menü: Biçim ve Montaj', g: 'tap', s: ['<b>Vidala:</b> Deliğin ağzına (yuvarlak kenar) dokun. Delik çapına uygun metrik cıvata, parçanın kalınlığına uygun boyla deliğe oturur. Boyutu, boyu ya da somunu panelden değiştir.', '<b>Birleştir:</b> İlk parçaya dokun, üstten Birleştir / Çıkar / Kesiştir seç, sonra ikinci parçaya dokun.', '<b>Ayır:</b> Parçaya dokun, kesme yönünü ve yerini seç; mavi düzlemden ikiye ayrılır (ör. kapak ve gövde).', '<b>Geçir:</b> Taşınacak parçanın yüzeyine dokun, sonra oturacağı yüzeye: yüz yüze oturur. Delik ağzına dokunursan eksenleri hizalar (mil-delik).', '<b>Deliğe sok:</b> Geçir aracıyla bir cıvataya dokun (ya da cıvatayı seçip <b>Deliğe sok</b>), sonra deliğin ağzına dokun. Cıvata başı yüzeye oturacak şekilde deliğe girer; geçip geçmediği, ne kadar boşluk kaldığı ve ucunun ne kadar çıktığı yazar.', 'Her işlemden sonra program kendiliğinden <b>Seç</b> aracına döner.', '<b>Birden çok parça:</b> Bilgisayarda Shift basılıyken parçalara tıkla. Telefonda parça panelinden <b>Çoklu seç</b>, sonra parçalara dokun. Hepsini birlikte taşı, kopyala, birleştir, sil, renklendir.', '<b>Çakışanı kes:</b> Bir çizimi yükseltirken bu açıksa, yeni katı girdiği parçaları keser. Sonra yeni katıyı silsen de kesilen yer boş kalır.'] },
+  { id: 'texture', t: 'Yüzey deseni', d: 'Petek, elmas tırtıl, nokta, çizgi, dalga', g: 'tap', s: ['Sol menüde <b>Biçim → Desen</b> ya da bir yüzeye dokunup üst şeritten <b>Desen</b> düğmesine bas. Düz yüzeylerde ve silindirlerde (bardak, sap, düğme) çalışır.', 'Desen türünü seç: <b>Petek</b>, <b>Elmas</b> (tırtıl), <b>Kare</b>, <b>Nokta</b>, <b>Çizgi</b>, <b>Dalga</b>. <b>Kabart</b> dışarı, <b>Kaz</b> içeri yapar.', 'Hücre boyu, aralık, derinlik ve kenar payını ver. Düz yüzeyde desene açı da verebilirsin. Üst şeritte kaç hücre olduğu yazar.', 'Silindirde <b>Çizgi</b> eksen boyunca kaburga yapar (tutma yeri). 1500 hücreden sık desenler engellenir; telefonda hesaplama birkaç saniye sürebilir.', 'Baskı ipucu: 0,4 mm memeyle hücre ve aralığı en az 0,8 mm, derinliği en az 0,4 mm tut.'] },
   { id: 'sketchkeep', t: 'Çizimler katıya dönmeden durur', d: 'Yükselt, Döndür, Oy', g: 'tap', s: ['Kapalı bir şekil çizince (dikdörtgen, daire, çizgi, kalem) mavi bir <b>çizim</b> olarak kalır; kendiliğinden katı olmaz.', 'Çizime dokun: dokunduğun yerde turuncu bir ok çıkar. Oku yukarı çekersen katı yükselir, aşağı (içeri) çekersen oyar. Ölçüyü alttaki kutuya da yazabilirsin; çizimi silmek için üstteki <b>Çizimi sil</b>.', 'Yükseltirken ölçüleri ve köşe yuvarlaklığını yine değiştirebilirsin. Vazgeçersen çizim yerinde kalır.', 'Çizimin köşeleri ve kenarları da yakalanır; üstüne yeni çizimler ekleyebilirsin.'] },
   { id: 'snap', t: 'Sabit noktalar (yakalama)', d: 'Köşe, orta, merkez, kenar, çeyrek', g: 'tap', s: ['Çizerken parmağın ya da kalemin bir noktaya yaklaşınca imleç o noktaya kilitlenir ve renkli halka çıkar:', '<b style="color:#22c55e">Yeşil</b> köşe · <b style="color:#06b6d4">Turkuaz</b> kenarın ortası · <b style="color:#a855f7">Mor</b> dairenin merkezi · <b style="color:#ec4899">Pembe</b> dairenin çeyrek noktası · <b style="color:#3b82f6">Mavi</b> kenarın üstü · <b style="color:#ef4444">Kırmızı</b> sıfır noktası · <b style="color:#facc15">Sarı</b> önceki noktayla hizalı.', '<b>Taşı</b> → <b>Noktadan noktaya</b>: parçada bir köşeye, sonra gideceği noktaya dokun; parça tam oraya oturur.', 'Koyduğun her nokta turuncu bir yuvarlakla işaretlenir. İlk noktaya dönünce yeşil halka çıkar ve şekil kapanır.', 'Delik ve yazı da dairenin merkezine ya da köşelere oturur.'] },
   { id: 'cube', t: 'Görünüm küpü', d: 'Sağ, sol, ön, arka, üst, alt', g: 'tap', s: ['Sağ üstteki küpte bir yüze dokun (<b>Ön</b>, <b>Arka</b>, <b>Sağ</b>, <b>Sol</b>, <b>Üst</b>, <b>Alt</b>): model o taraftan, yumuşakça döner.', 'Küpü parmakla ya da kalemle sürükleyerek de modeli döndürebilirsin.', 'Altındaki oklar modeli 90° sağa ya da sola çevirir (Ön → Sağ → Arka → Sol); ortadaki düğme <b>izometrik</b> görünüme döner.', 'Bir yüzeye dokunup <b>Yüzeye bak</b> dersen o yüzeyi tam karşıdan görürsün.'] },
@@ -3027,6 +3041,46 @@ function act(a) {
 }
 
 /* ---------------- Araçlar ---------------- */
+/* ---------------- Sol menü kategorileri ---------------- */
+const CATS = {
+  ciz: { name: 'Çiz', icon: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', tools: ['rect', 'circle', 'line', 'free', 'text'] },
+  ekle: { name: 'Ekle', icon: '<path d="M12 5v14M5 12h14"/>', prims: true },
+  bic: { name: 'Biçim', icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>', tools: ['hole', 'tex', 'split', 'bool'] },
+  mon: { name: 'Montaj', icon: '<path d="M8 3h8v3H8z"/><path d="M10 6v12l2 3 2-3V6"/><path d="M10 9l4 1.5M10 12l4 1.5M10 15l4 1.5"/>', tools: ['screw', 'mate'] },
+  olc: { name: 'Ölç', icon: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>', tools: ['measure'], acts: [['clash', 'Çakışma kontrolü', '<rect x="3" y="8" width="11" height="11" rx="1"/><rect x="10" y="4" width="11" height="11" rx="1"/>'], ['dims', 'Ölçü etiketleri', '<path d="M4 16h16M4 12v8M20 12v8"/>']] }
+};
+const toolBtn = t => document.querySelector(`#toolStore [data-tool="${t}"]`);
+const toolName = t => { const b = toolBtn(t); return b ? b.textContent.trim() : t; };
+const toolIcon = t => { const b = toolBtn(t), g = b && b.querySelector('svg'); return g ? g.innerHTML : ''; };
+const lastInCat = {};
+function updCats() {
+  for (const [k, C] of Object.entries(CATS)) {
+    const el = document.querySelector(`.tools [data-cat="${k}"]`); if (!el) continue;
+    const act = C.tools && C.tools.includes(tool), t = act ? tool : lastInCat[k];
+    el.classList.toggle('on', !!act);
+    el.innerHTML = `<svg viewBox="0 0 24 24">${t ? toolIcon(t) : C.icon}</svg>${act ? toolName(tool) : C.name}`;
+    el.title = C.name; el.setAttribute('aria-label', C.name + ' menüsü');
+  }
+}
+function closeFly() { const f = $('#fly'); if (f) f.hidden = true; }
+function openFly(k) {
+  const C = CATS[k], f = $('#fly'), btn = document.querySelector(`.tools [data-cat="${k}"]`);
+  if (!f.hidden && f.dataset.cat === k) { closeFly(); return; }
+  const ic = svg => `<svg viewBox="0 0 24 24">${svg}</svg>`;
+  let h = `<small>${C.name}</small>`;
+  if (C.prims) h += [...document.querySelectorAll('#prims [data-prim]')].map(b => `<button data-fp="${b.dataset.prim}">${b.querySelector('svg').outerHTML}${b.textContent.trim()}</button>`).join('');
+  if (C.tools) h += C.tools.map(t => `<button data-ft="${t}" class="${tool === t ? 'on' : ''}">${ic(toolIcon(t))}${toolName(t)}</button>`).join('');
+  if (C.acts) h += '<hr>' + C.acts.map(([a, l, g]) => `<button data-fa="${a}">${ic(g)}${l}</button>`).join('');
+  f.innerHTML = h; f.dataset.cat = k; f.hidden = false;
+  const r = btn.getBoundingClientRect(), pr = f.parentElement.getBoundingClientRect(), rail = btn.closest('.tools').getBoundingClientRect();
+  f.style.left = (rail.right - pr.left + 8) + 'px';
+  f.style.top = Math.max(8, Math.min(r.top - pr.top - 6, pr.height - f.offsetHeight - 12)) + 'px';
+  f.querySelectorAll('[data-ft]').forEach(b => b.addEventListener('click', () => { closeFly(); lastInCat[k] = b.dataset.ft; setTool(b.dataset.ft); }));
+  f.querySelectorAll('[data-fp]').forEach(b => b.addEventListener('click', () => { closeFly(); document.querySelector(`#prims [data-prim="${b.dataset.fp}"]`).click(); }));
+  f.querySelectorAll('[data-fa]').forEach(b => b.addEventListener('click', () => { closeFly(); if (b.dataset.fa === 'clash') checkClash(); else if (b.dataset.fa === 'dims') { if (!dims.length) toast('Henüz sabitlenmiş ölçü yok · Ölç aracıyla ölçüp Sabitle'); else { dimsOn = !dimsOn; buildDims(); toast(dimsOn ? 'Ölçüler gösteriliyor' : 'Ölçüler gizlendi'); } } }));
+}
+document.querySelectorAll('.tools [data-cat]').forEach(b => b.addEventListener('click', () => openFly(b.dataset.cat)));
+document.addEventListener('pointerdown', e => { const f = $('#fly'); if (f && !f.hidden && !f.contains(e.target) && !e.target.closest('.tools [data-cat]')) closeFly(); }, true);
 function setTool(t) {
   commitPending();
   if (draft || fs) { fs = null; clearDraft(); }
@@ -3035,9 +3089,11 @@ function setTool(t) {
   if (playing) setPlay(false);
   tool = t;
   document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === t));
-  renderPanel();
+  for (const [k, C] of Object.entries(CATS)) if (C.tools && C.tools.includes(t)) lastInCat[k] = t;
+  updCats(); renderPanel();
 }
 document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
+updCats();
 document.querySelectorAll('[data-prim]').forEach(b => b.addEventListener('click', async () => {
   if (!R) return;
   commitPending(); setTool('select');
@@ -3061,13 +3117,6 @@ updStepChip();
 $('#bGrid').addEventListener('click', () => { gridStep = steps[(steps.indexOf(gridStep) + 1) % steps.length]; $('#bGrid').textContent = `Izgara ${fmt(gridStep)} mm`; renderPanel(); });
 $('#bUndo').addEventListener('click', undo);
 document.querySelectorAll('.tools button').forEach(b => { const t = b.textContent.trim(); if (t) { b.title = t; b.setAttribute('aria-label', t); } });
-$('#bAdd').addEventListener('click', () => {
-  const p = $('#pop');
-  if (!p.hidden && p.querySelector('[data-add]')) { p.hidden = true; return; }
-  p.innerHTML = '<small>Hazır parça ekle</small>' + [...document.querySelectorAll('#prims [data-prim]')].map(b => `<button data-add="${b.dataset.prim}" style="display:flex;align-items:center;gap:10px">${b.querySelector('svg').outerHTML.replace('<svg', '<svg width="22" height="22" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"')}${b.textContent.trim()}</button>`).join('');
-  p.hidden = false;
-  p.querySelectorAll('[data-add]').forEach(x => x.addEventListener('click', () => { p.hidden = true; document.querySelector(`#prims [data-prim="${x.dataset.add}"]`).click(); }));
-});
 $('#bHelp').addEventListener('click', () => openHelp());
 $('#bRedo').addEventListener('click', redo);
 
@@ -3396,7 +3445,7 @@ window.addEventListener('keydown', e => {
   else if ((k === 'delete' || k === 'backspace') && (sel || edit)) act('del');
 });
 
-window.__cad = { boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
+window.__cad = { setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
 renderPanel();
 loadEngine();
 }
