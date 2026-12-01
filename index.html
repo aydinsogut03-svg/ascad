@@ -296,7 +296,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.5</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.6</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -1699,7 +1699,8 @@ function tap(x, y, type) {
       showList(cur()); rebuildHL(); renderPanel(); return;
     }
     const hb = hitBodies(x, y);
-    if (hb) { edit = null; sel = { k: isSk(hb.b) ? 'sketch' : 'body', id: hb.b.id }; showList(cur()); rebuildHL(); renderPanel(); return; }
+    if (hb && isSk(hb.b)) { commitPending(); sketchToEdit(hb.b.id, 'ext', [hb.h.point.x, hb.h.point.y, hb.h.point.z]); return; }
+    if (hb) { edit = null; sel = { k: 'body', id: hb.b.id }; showList(cur()); rebuildHL(); renderPanel(); return; }
   }
   /* Kenar seçimi açıkken tek dokunuş: aynı parçanın kenarını ekle ya da çıkar */
   if (ec && edgeMode && sel.id === ec.b.id && (!edit || edit.shape === ec.b.shape)) {
@@ -1712,7 +1713,7 @@ function tap(x, y, type) {
   /* Tek dokunuş: yüzey seçilir (kenara yakın olsa bile) */
   const h = hitBodies(x, y);
   if (!h) { clearSel(); return; }
-  if (isSk(h.b)) { edit = null; sel = { k: 'sketch', id: h.b.id }; rebuildHL(); renderPanel(); return; }
+  if (isSk(h.b)) { edit = null; sketchToEdit(h.b.id, 'ext', [h.h.point.x, h.h.point.y, h.h.point.z]); return; }
   const mi = meshInfo(h.b.shape), pos = h.h.faceIndex * 3;
   const gi = mi.groups.findIndex(g => pos >= g.start && pos < g.start + g.count);
   const n = h.h.face.normal.clone().normalize(), p = h.h.point;
@@ -1917,13 +1918,13 @@ async function sketchDone(sk) {
   sel = null; edit = null; clearDraft(); draftLine.visible = false;
   const k = {}; for (const f of ['k', 'o', 'n', 'xd', 'cx', 'cy', 'w', 'l', 'r', 'rr', 'sides', 'rot', 'pts', 'arcs', 'target']) if (sk[f] !== undefined) k[f] = sk[f];
   const id = nextId, ok = await commitOp({ t: 'sketch', sk: k, newId: id });
-  if (ok) { sel = { k: 'sketch', id }; rebuildHL(); renderPanel(); if (!seenSkHint) { seenSkHint = true; toast('Çizim hazır · Yükselt ile katı yap', 2600); } }
+  if (ok) { sel = null; rebuildHL(); renderPanel(); if (!seenSkHint) { seenSkHint = true; toast('Çizim hazır · katı yapmak için çizime dokun, çıkan oku çek', 3000); } }
 }
 let seenSkHint = false;
-function sketchToEdit(id, mode) {
+function sketchToEdit(id, mode, anchor) {
   const b = cur().find(b => b.id === id); if (!b || !b.skd) return;
   const sk = JSON.parse(JSON.stringify(b.skd));
-  sel = null; edit = { type: 'extrude', sk, val: 10, fromSk: id, mode: mode === 'rev' ? 'rev' : undefined };
+  sel = null; edit = { type: 'extrude', sk, val: anchor ? 0 : 10, fromSk: id, anchor, mode: mode === 'rev' ? 'rev' : undefined };
   outline(sk); rebuildHL(); renderPanel(); schedulePreview();
 }
 function startLinePlace(x, y) {
@@ -2470,7 +2471,7 @@ const HELP = [
   { id: 'pipe', t: 'Boru ve geçiş (huni)', d: 'Yol boyunca süpürme, iki şekil arası', g: 'drag', s: ['<b>Boru:</b> Çizgi aracıyla bir yol çiz (en az 2 nokta), üst şeritten <b>Boru yap</b>. Dış çap, iç çap (0 = dolu) ve köşe yarıçapını ver. Kulp, kablo kanalı, boru dirseği için.', '<b>Geçiş:</b> <b>+</b> → <b>Geçiş (huni)</b>. Alt ve üst şekli (daire, kare, altıgen) ve ölçülerini seç; <b>İçi boş</b> ile huni ya da adaptör olur.'] },
   { id: 'tools2', t: 'Vidala, Birleştir, Ayır, Geçir', d: 'Sol menüdeki montaj araçları', g: 'tap', s: ['<b>Vidala:</b> Deliğin ağzına (yuvarlak kenar) dokun. Delik çapına uygun metrik cıvata, parçanın kalınlığına uygun boyla deliğe oturur. Boyutu, boyu ya da somunu panelden değiştir.', '<b>Birleştir:</b> İlk parçaya dokun, üstten Birleştir / Çıkar / Kesiştir seç, sonra ikinci parçaya dokun.', '<b>Ayır:</b> Parçaya dokun, kesme yönünü ve yerini seç; mavi düzlemden ikiye ayrılır (ör. kapak ve gövde).', '<b>Geçir:</b> Taşınacak parçanın yüzeyine dokun, sonra oturacağı yüzeye: yüz yüze oturur. Delik ağzına dokunursan eksenleri hizalar (mil-delik).', '<b>Deliğe sok:</b> Geçir aracıyla bir cıvataya dokun (ya da cıvatayı seçip <b>Deliğe sok</b>), sonra deliğin ağzına dokun. Cıvata başı yüzeye oturacak şekilde deliğe girer; geçip geçmediği, ne kadar boşluk kaldığı ve ucunun ne kadar çıktığı yazar.', 'Her işlemden sonra program kendiliğinden <b>Seç</b> aracına döner.', '<b>Birden çok parça:</b> Bilgisayarda Shift basılıyken parçalara tıkla. Telefonda parça panelinden <b>Çoklu seç</b>, sonra parçalara dokun. Hepsini birlikte taşı, kopyala, birleştir, sil, renklendir.', '<b>Çakışanı kes:</b> Bir çizimi yükseltirken bu açıksa, yeni katı girdiği parçaları keser. Sonra yeni katıyı silsen de kesilen yer boş kalır.'] },
   { id: 'texture', t: 'Yüzey deseni', d: 'Petek, elmas tırtıl, nokta, çizgi, dalga', g: 'tap', s: ['Soldaki <b>Desen</b> aracını seç ya da bir yüzeye dokunup üst şeritten <b>Desen</b> düğmesine bas. Düz yüzeylerde ve silindirlerde (bardak, sap, düğme) çalışır.', 'Desen türünü seç: <b>Petek</b>, <b>Elmas</b> (tırtıl), <b>Kare</b>, <b>Nokta</b>, <b>Çizgi</b>, <b>Dalga</b>. <b>Kabart</b> dışarı, <b>Kaz</b> içeri yapar.', 'Hücre boyu, aralık, derinlik ve kenar payını ver. Düz yüzeyde desene açı da verebilirsin. Üst şeritte kaç hücre olduğu yazar.', 'Silindirde <b>Çizgi</b> eksen boyunca kaburga yapar (tutma yeri). 1500 hücreden sık desenler engellenir; telefonda hesaplama birkaç saniye sürebilir.', 'Baskı ipucu: 0,4 mm memeyle hücre ve aralığı en az 0,8 mm, derinliği en az 0,4 mm tut.'] },
-  { id: 'sketchkeep', t: 'Çizimler katıya dönmeden durur', d: 'Yükselt, Döndür, Oy', g: 'tap', s: ['Kapalı bir şekil çizince (dikdörtgen, daire, çizgi, kalem) mavi bir <b>çizim</b> olarak kalır; kendiliğinden katı olmaz.', 'Çizime dokun: <b>Yükselt</b> katı yapar (oku ters yöne çekersen içeri oyar), <b>Oy</b> doğrudan içeri doğru keser.', 'Yükseltirken ölçüleri ve köşe yuvarlaklığını yine değiştirebilirsin. Vazgeçersen çizim yerinde kalır.', 'Çizimin köşeleri ve kenarları da yakalanır; üstüne yeni çizimler ekleyebilirsin.'] },
+  { id: 'sketchkeep', t: 'Çizimler katıya dönmeden durur', d: 'Yükselt, Döndür, Oy', g: 'tap', s: ['Kapalı bir şekil çizince (dikdörtgen, daire, çizgi, kalem) mavi bir <b>çizim</b> olarak kalır; kendiliğinden katı olmaz.', 'Çizime dokun: dokunduğun yerde turuncu bir ok çıkar. Oku yukarı çekersen katı yükselir, aşağı (içeri) çekersen oyar. Ölçüyü alttaki kutuya da yazabilirsin; çizimi silmek için üstteki <b>Çizimi sil</b>.', 'Yükseltirken ölçüleri ve köşe yuvarlaklığını yine değiştirebilirsin. Vazgeçersen çizim yerinde kalır.', 'Çizimin köşeleri ve kenarları da yakalanır; üstüne yeni çizimler ekleyebilirsin.'] },
   { id: 'snap', t: 'Sabit noktalar (yakalama)', d: 'Köşe, orta, merkez, kenar, çeyrek', g: 'tap', s: ['Çizerken parmağın ya da kalemin bir noktaya yaklaşınca imleç o noktaya kilitlenir ve renkli halka çıkar:', '<b style="color:#22c55e">Yeşil</b> köşe · <b style="color:#06b6d4">Turkuaz</b> kenarın ortası · <b style="color:#a855f7">Mor</b> dairenin merkezi · <b style="color:#ec4899">Pembe</b> dairenin çeyrek noktası · <b style="color:#3b82f6">Mavi</b> kenarın üstü · <b style="color:#ef4444">Kırmızı</b> sıfır noktası · <b style="color:#facc15">Sarı</b> önceki noktayla hizalı.', '<b>Taşı</b> → <b>Noktadan noktaya</b>: parçada bir köşeye, sonra gideceği noktaya dokun; parça tam oraya oturur.', 'Koyduğun her nokta turuncu bir yuvarlakla işaretlenir. İlk noktaya dönünce yeşil halka çıkar ve şekil kapanır.', 'Delik ve yazı da dairenin merkezine ya da köşelere oturur.'] },
   { id: 'cube', t: 'Görünüm küpü', d: 'Sağ, sol, ön, arka, üst, alt', g: 'tap', s: ['Sağ üstteki küpte bir yüze dokun (<b>Ön</b>, <b>Arka</b>, <b>Sağ</b>, <b>Sol</b>, <b>Üst</b>, <b>Alt</b>): model o taraftan, yumuşakça döner.', 'Küpü parmakla ya da kalemle sürükleyerek de modeli döndürebilirsin.', 'Altındaki oklar modeli 90° sağa ya da sola çevirir (Ön → Sağ → Arka → Sol); ortadaki düğme <b>izometrik</b> görünüme döner.', 'Bir yüzeye dokunup <b>Yüzeye bak</b> dersen o yüzeyi tam karşıdan görürsün.'] },
   { id: 'arc', t: 'Elips ve yay', d: 'Oval ve kavisli şekiller', g: 'pen', s: ['<b>Elips:</b> Kalemle oval çiz, elips olarak tanınır. Ya da <b>Daire</b> çizip üst şeritten <b>Elips</b> seç; genişlik, en ve açıyı yaz.', '<b>Yay:</b> <b>Çizgi</b> aracında üst şeritten <b>Yay</b> düğmesini aç. Sonraki nokta önceki çizgiye teğet bir yayla bağlanır; tekrar basınca düz çizgiye dönersin.', 'Yaylı şekli kapatıp yükseltebilir ya da <b>Boru yap</b> ile kavisli boru yapabilirsin.'] },
@@ -2541,7 +2542,7 @@ async function runDemo(kind) {
 function handles() {
   if (!edit) return [];
   if (edit.type === 'pushpull') return [{ A: V3(edit.pc || edit.p), D: V3(edit.n), get: () => edit.val, set: setVal, ai: 0 }];
-  if (edit.type === 'extrude' && edit.mode !== 'rev') { const s = edit.sk, c = skCenter(s); return [{ A: toWorld(s, c[0], c[1]), D: basisOf(s).N, get: () => edit.val, set: setVal, ai: 0 }]; }
+  if (edit.type === 'extrude' && edit.mode !== 'rev') { const s = edit.sk, c = skCenter(s); return [{ A: edit.anchor ? V3(edit.anchor) : toWorld(s, c[0], c[1]), D: basisOf(s).N, get: () => edit.val, set: setVal, ai: 0 }]; }
   if (edit.type === 'move') {
     return [0, 1, 2].map(i => {
       const D = V3(AX['xyz'[i]]), A = V3(edit.c).add(V3(edit.v)).addScaledVector(D, -edit.v[i]);
@@ -2812,7 +2813,7 @@ function renderPanel() {
     const shapes = s.k === 'rect' ? tile('sk-sharp', 'sq', 'Keskin', !(s.rr > 0) ? 'on' : '') + tile('sk-round', 'rsq', 'Yuvarlak', s.rr > 0 && s.rr < Math.min(s.w, s.l) / 2 - 1e-6 ? 'on' : '') + tile('sk-slot', 'slot', 'Oval', s.rr >= Math.min(s.w, s.l) / 2 - 1e-6 ? 'on' : '')
       : s.k === 'circle' ? tile('sk-c0', 'circ', 'Daire', !(s.sides >= 3) ? 'on' : '') + tile('sk-c6', 'hex', 'Altıgen', s.sides == 6 ? 'on' : '') + tile('sk-c8', 'oct', 'Sekizgen', s.sides == 8 ? 'on' : '') + tile('sk-c3', 'tri', 'Üçgen', s.sides == 3 ? 'on' : '') + tile('sk-ell', 'ell', 'Elips')
       : s.k === 'ellipse' ? tile('sk-c0', 'circ', 'Daire') + tile('sk-ell', 'ell', 'Elips', 'on') : '';
-    top = T(nm, rev ? 'Eksen etrafında döndür' : s.target != null ? 'Dışarı ekler · içeri oyar' : 'Oku sürükle ya da yaz') + tile('m-co', 'cut', 'Çakışanı kes', edit.co !== false ? 'on' : '') + (shapes ? gap + shapes : '');
+    top = T(nm, rev ? 'Eksen etrafında döndür' : s.target != null ? 'Dışarı ekler · içeri oyar' : 'Oku sürükle ya da yaz') + tile('m-co', 'cut', 'Çakışanı kes', edit.co !== false ? 'on' : '') + (edit.fromSk != null ? tile('skx-del', 'del', 'Çizimi sil', 'del') : '') + (shapes ? gap + shapes : '');
     const num = (id, lab, v, st, u = 'mm') => `<div><label>${lab}</label><span class="num"><input type="number" id="${id}" value="${fmtIn(v)}" step="${st}" inputmode="decimal"><i>${u}</i></span></div>`;
     const dims = s.k === 'rect' ? num('dw', 'Genişlik', s.w, gridStep) + num('dl', 'Uzunluk', s.l, gridStep) + num('drr', 'Köşe R', s.rr || 0, 0.5)
       : s.k === 'circle' ? num('dd', 'Çap', s.r * 2, gridStep) + num('dsd', 'Kenar (0=daire)', s.sides || 0, 1, 'adet')
@@ -2921,6 +2922,7 @@ function act(a) {
     return;
   }
   if (a === 'm-co') { if (edit && edit.type === 'extrude') { edit.co = edit.co === false; renderPanel(); schedulePreview(); toast(edit.co !== false ? 'Yeni katı, girdiği parçaları keser' : 'Yeni katı diğer parçalara dokunmaz', 1800); } return; }
+  if (a === 'skx-del') { if (edit && edit.fromSk != null) { const sid = edit.fromSk; edit = null; clearDraft(); rebuildHL(); renderPanel(); commitOp({ t: 'del', id: sid }).then(ok => ok && toast('Çizim silindi · geri almak için ↶')); } return; }
   if (a.startsWith('bo-')) { if (pendingBool) { pendingBool.o = lastBoolOp = a.slice(3); renderPanel(); } return; }
   if (a === 'skx-ext' || a === 'skx-rev' || a === 'skx-cut') {
     if (!sel || sel.k !== 'sketch') return; const id = sel.id; sketchToEdit(id, a === 'skx-rev' ? 'rev' : 'ext');
