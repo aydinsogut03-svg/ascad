@@ -150,9 +150,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
 .qhead span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qhead button{height:28px;padding:0 10px;border-radius:8px;background:var(--soft);font-size:12px;font-weight:800}
 .qgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.qgrid.g5{grid-template-columns:repeat(5,1fr);gap:5px}
+.qgrid.g5{grid-template-columns:repeat(6,1fr);gap:4px}
 .qgrid button.on{background:var(--acc);color:#fff}
-.qgrid.g5 button{font-size:10.5px;height:58px}
+.qgrid.g5 button{font-size:10px;height:52px;gap:3px}
 .qgrid button{height:60px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11.5px;font-weight:800;color:var(--ink)}
 .qgrid button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .qgrid button:active{transform:scale(.96)}
@@ -258,6 +258,28 @@ body:has(#player:not([hidden])) #panel{display:none}
 .tools button:active,#fly button:active,#ctx .tile:active,.seg button:active{transform:scale(.94)}
 #toast{transition:opacity .22s,transform .28s cubic-bezier(.2,.8,.2,1)}
 @media (prefers-reduced-motion:reduce){#player,#fly,#fly button,#panel.enter,#ctx.enter{animation:none!important}}
+
+/* Taşı/Döndür tutamağı altındaki Kopyala düğmesi */
+#gzCopy{position:absolute;transform:translate(-50%,0);height:26px;padding:0 11px;border-radius:999px;background:#fff;color:#14181d;font-weight:800;font-size:12px;box-shadow:0 1px 6px rgba(0,0,0,.25);z-index:12;border:1.5px solid transparent}
+#gzCopy.on{background:var(--acc);color:#fff}
+.tools small{display:none}
+.tools button.del{color:var(--bad)}
+/* Geniş ekran: Shapr3D gibi yazılı sol menü + kısayollar */
+@media (min-width:820px) and (min-height:540px){
+  .tools{width:200px;padding:5px;gap:1px}
+  .tools button{width:100%!important;min-height:40px!important;flex-direction:row;justify-content:flex-start;gap:11px;padding:0 10px;font-size:13.5px!important;font-weight:700;color:var(--ink);border-radius:10px}
+  .tools button svg{flex:none;width:21px;height:21px}
+  .tools button span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tools button kbd{flex:none;font:800 10px/1 system-ui,sans-serif;color:var(--mute);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+  .tools button.on kbd{color:#fff;background:rgba(255,255,255,.2);border-color:transparent}
+  .tools button.cat:after{right:10px;bottom:auto;top:50%;margin-top:-4px;border:4px solid transparent;border-left-color:currentColor;border-right:0;opacity:.45}
+  .tools small{display:block;color:var(--mute);font-size:11.5px;font-weight:800;padding:6px 10px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #ctx{left:calc(220px + var(--sal))}
+  .tools hr{margin:4px 8px}
+}
+#fly button span{flex:1}
+#fly button kbd{font:800 10px/1 system-ui,sans-serif;color:var(--mute);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
+#fly button.on kbd{color:#fff;background:rgba(255,255,255,.2);border-color:transparent}
 </style>
 </head>
 <body>
@@ -289,6 +311,7 @@ body:has(#player:not([hidden])) #panel{display:none}
     <button class="cat" data-cat="mon"></button>
     <button class="cat" data-cat="olc"></button>
   </nav>
+  <nav id="railCtx" class="tools card" hidden aria-label="Parça komutları"></nav>
   <div id="toolStore" hidden>
     <button data-tool="rect"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Dikdörtgen</button>
     <button data-tool="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r=".6"/></svg>Daire</button>
@@ -330,6 +353,7 @@ body:has(#player:not([hidden])) #panel{display:none}
   <div id="player" class="card" hidden role="toolbar" aria-label="Animasyon oynatıcı"></div>
   <div id="dimsBox" hidden></div>
   <div id="dim" hidden></div>
+  <button id="gzCopy" hidden aria-label="Kopyalayarak taşı / döndür">Kopyala</button>
   <div id="toast" role="status"></div>
   <div id="pop" class="card" hidden></div>
   <div id="modal" class="veil" hidden></div>
@@ -345,7 +369,7 @@ body:has(#player:not([hidden])) #panel{display:none}
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.8</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.9</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -442,16 +466,18 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50000);
 camera.up.set(0, 0, 1);
 scene.add(camera);
-const hemi = new THREE.HemisphereLight(0xffffff, 0x8e99a6, 1.5); hemi.position.set(0, 0, 1); scene.add(hemi);
-const key = new THREE.DirectionalLight(0xffffff, 1.7); key.position.set(0.7, 0.9, 1); camera.add(key); key.target.position.set(0, 0, -1); camera.add(key.target);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x6b7684, 1.15); hemi.position.set(0, 0, 1); scene.add(hemi);
+const fill = new THREE.DirectionalLight(0xdfe8ff, 0.45); fill.position.set(-1, -0.4, 0.3); camera.add(fill); fill.target.position.set(0, 0, -1); camera.add(fill.target);
+const key = new THREE.DirectionalLight(0xffffff, 2.1); key.position.set(0.75, 0.95, 1); camera.add(key); key.target.position.set(0, 0, -1); camera.add(key.target);
 
 const isDark = () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); };
 const pal = () => isDark()
   ? { grid: 0x30353c, grid2: 0x434a54, ax: 0xd9534f, ay: 0x4caf50, body: 0x9ea9b6, edge: 0x0c0e11, sel: 0x4d8dff }
-  : { grid: 0xcdd3da, grid2: 0xaab3be, ax: 0xd9534f, ay: 0x3d9b4a, body: 0xc4ccd5, edge: 0x262c33, sel: 0x1f6feb };
+  : { grid: 0xcdd3da, grid2: 0xaab3be, ax: 0xd9534f, ay: 0x3d9b4a, body: 0xb9c3ce, edge: 0x262c33, sel: 0x1f6feb };
 
 const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.08, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
 const edgeMat = new THREE.LineBasicMaterial();
+const softEdgeMat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.22, depthWrite: false });
 const PALETTE = [0x5b8def, 0xf28c38, 0x4fb286, 0xe05a6d, 0x9b7be0, 0xf2c14e, 0x5bc0c9, 0x8d6e63];
 const MATS = new Map();
 let meta = {}, viewMode = 'shaded', lastShown = [];
@@ -468,7 +494,7 @@ function matFor(id) { let m = MATS.get(id); if (!m) { m = bodyMat.clone(); MATS.
 function refreshMats() {
   for (const [id, m] of MATS) styleMat(m, id);
   const sh = viewMode === 'shaded';
-  edgeMat.depthTest = sh; edgeMat.transparent = !sh; edgeMat.opacity = sh ? 1 : 0.85; edgeMat.clippingPlanes = section ? [clip] : []; edgeMat.needsUpdate = true;
+  edgeMat.depthTest = sh; edgeMat.transparent = !sh; edgeMat.opacity = sh ? 1 : 0.85; edgeMat.clippingPlanes = section ? [clip] : []; edgeMat.needsUpdate = true; softEdgeMat.clippingPlanes = edgeMat.clippingPlanes; softEdgeMat.needsUpdate = true;
 }
 const KEYM = 'sogutcad.v1.meta';
 function saveMeta() { try { localStorage.setItem(KEYM, JSON.stringify(meta)); } catch (e) {} }
@@ -530,7 +556,7 @@ function colorBed() { const bad = !bedFits; bedFill.color.setHex(bad ? 0xe5484d 
 function setBed(k) { bedKey = k; try { localStorage.setItem('ascad.bed', k); } catch (e) {} buildBed(); updWorld(); }
 function applyTheme() {
   const p = pal();
-  bodyMat.color.setHex(p.body); edgeMat.color.setHex(p.edge); hlFaceMat.color.setHex(p.sel); hlEdgeMat.color.setHex(p.sel); draftMat.color.setHex(p.sel);
+  bodyMat.color.setHex(p.body); edgeMat.color.setHex(p.edge); softEdgeMat.color.setHex(p.edge); hlFaceMat.color.setHex(p.sel); hlEdgeMat.color.setHex(p.sel); draftMat.color.setHex(p.sel);
   refreshMats();
   colorBed();
   gridMats[0].color.setHex(p.grid); gridMats[1].color.setHex(p.grid2); gridMats[2].color.setHex(p.ax); gridMats[3].color.setHex(p.ay);
@@ -775,12 +801,14 @@ function meshInfo(shape) {
     try {
       let n = 24, isLine = false; try { isLine = e.geomType === 'LINE'; } catch (_) {}
       if (isLine) n = 1;
-      else { let L = 0, q = e.pointAt(0); for (let k = 1; k <= 32; k++) { const v = e.pointAt(k / 32); L += Math.hypot(v.x - q.x, v.y - q.y, v.z - q.z); q = v; } n = Math.max(24, Math.min(1600, Math.ceil(L / 0.35))); }
+      else { let isC = false; try { isC = e.geomType === 'CIRCLE'; } catch (_) {} const NS = isC ? 32 : 400; let L = 0, q = e.pointAt(0); for (let k = 1; k <= NS; k++) { const v = e.pointAt(k / NS); L += Math.hypot(v.x - q.x, v.y - q.y, v.z - q.z); q = v; } n = Math.max(24, Math.min(3000, Math.ceil(L / 0.25))); }
       const pts = [];
       for (let k = 0; k <= n; k++) { const v = e.pointAt(k / n); pts.push(v.x, v.y, v.z); }
       const mv = e.pointAt(0.5);
       let len = 0; for (let k = 3; k < pts.length; k += 3) len += Math.hypot(pts[k] - pts[k - 3], pts[k + 1] - pts[k - 2], pts[k + 2] - pts[k - 1]);
-      if (len > 1e-6) eds.push({ i, pts: new Float32Array(pts), mid: [mv.x, mv.y, mv.z] });
+      let soft = false;
+      if (n > 60) { let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; for (let k = 0; k < pts.length; k += 3) { x0 = Math.min(x0, pts[k]); x1 = Math.max(x1, pts[k]); y0 = Math.min(y0, pts[k + 1]); y1 = Math.max(y1, pts[k + 1]); z0 = Math.min(z0, pts[k + 2]); z1 = Math.max(z1, pts[k + 2]); } soft = len > 4.5 * Math.hypot(x1 - x0, y1 - y0, z1 - z0); }
+      if (len > 1e-6) eds.push({ i, pts: new Float32Array(pts), mid: [mv.x, mv.y, mv.z], soft });
     } catch (_) {}
   });
   mi = { pos, nor, idx, groups, eds };
@@ -797,10 +825,12 @@ function visualOf(shape) {
   if (mi.nor.length !== mi.pos.length) geo.computeVertexNormals();
   geo.computeBoundingBox(); geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, bodyMat);
-  const seg = [];
-  for (const e of mi.eds) { const p = e.pts; for (let k = 0; k + 5 < p.length; k += 3) seg.push(p[k], p[k + 1], p[k + 2], p[k + 3], p[k + 4], p[k + 5]); }
+  const seg = [], sseg = [];
+  for (const e of mi.eds) { const p = e.pts, o = e.soft ? sseg : seg; for (let k = 0; k + 5 < p.length; k += 3) o.push(p[k], p[k + 1], p[k + 2], p[k + 3], p[k + 4], p[k + 5]); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
   g = new THREE.Group(); g.add(mesh, new THREE.LineSegments(lg, edgeMat));
+  /* sarmal (diş) kenarları ince ve soluk çizilir: diş, üst üste halka gibi değil düzgün sarmal görünür */
+  if (sseg.length) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sseg, 3)); g.add(new THREE.LineSegments(sg, softEdgeMat)); }
   g.userData.mesh = mesh; g.visible = false;
   scene.add(g); VIS.set(shape, g); return g;
 }
@@ -953,11 +983,12 @@ const THREAD = { M2: [0.4, 4, 1.4, 1.6], 'M2.5': [0.45, 5, 1.7, 2], M3: [0.5, 5.
 const dMaj = size => parseFloat(size.slice(1));
 function sweepThread(rIn, rOut, P, H, z0) {
   const sk = new R.Sketch(R.makeHelix(P, H, rIn, [0, 0, z0], [0, 0, 1]));
-  const b = P * 0.42;
+  /* ISO 68-1 profili: 60° yanaklar, tepede P/8 düzlük, kökte geniş taban (gövdeye gömülü) */
+  const dr = rOut - rIn, hR = Math.min(dr, 0.3 * P), wc = P / 16, wr = Math.min(0.43 * P, wc + (dr - hR) * Math.tan(Math.PI / 6));
   return sk.sweepSketch(plane => {
     const X = plane.xDir.toTuple(), Y = plane.yDir.toTuple();
     const L = (a, z) => [a * X[0] + z * X[2], a * Y[0] + z * Y[2]];
-    const dr = rOut - rIn, pts = [L(0, -b), L(dr, -0.02 * P), L(dr, 0.02 * P), L(0, b)];
+    const pts = [L(0, -wr), L(hR, -wr), L(dr, -wc), L(dr, wc), L(hR, wr), L(0, wr)];
     let pen = R.draw(pts[0]); for (let i = 1; i < pts.length; i++) pen = pen.lineTo(pts[i]);
     return pen.close().sketchOnPlane(plane);
   }, { frenet: true });
@@ -985,19 +1016,40 @@ function threadCut(base, op, D) {
   return base.clone().cut(holeTool(Object.assign({}, op, { kind: 'tap' }), D));
 }
 let threadWarn = false;
-/* Dişli çubuk: z0'dan z0+len'e */
-function externalThreadRod(size, len, clr, z0) {
+/* Dişli çubuk: z0'dan z0+len'e. Sarmal iki uçtan taşar; uçtaki 45° pah dişi gerçek cıvatadaki gibi sıfıra indirir (kör uç kalmaz). head: alt uç başın içinde kalır */
+let thrDbg = [];
+function externalThreadRod(size, len, clr, z0, head) {
   const P = THREAD[size][0], rM = dMaj(size) / 2 - clr, rm = dMaj(size) / 2 - 0.6134 * P;
-  const core = R.makeCylinder(rm, len, [0, 0, z0], [0, 0, 1]);
-  const turns = Math.max(P, len - P * 0.6);
-  return core.fuse(sweepThread(rm - 0.3 * P, rM, P, turns, z0 + P * 0.3));
+  const z1 = z0 + len, rt = rm - 0.05, Rb = rM + 0.3, c = Rb - rt, vMin = Math.PI * rm * rm * len * 0.97;
+  const prof = (head ? [[0, z0 - 1], [Rb, z0 - 1]] : [[0, z0], [rt, z0], [Rb, z0 + c]]).concat([[Rb, z1 - c], [rt, z1], [0, z1]]);
+  /* OpenCascade sarmal kesişimlerinde bazen boş sonuç verir: hacimle doğrula, başlangıcı kaydırıp yeniden dene */
+  for (const k of [1.2, 1.37, 1.55]) {
+    try {
+      const zs = z0 - P * k, H = len + P * 2 * k, core = R.makeCylinder(rm, H + 2 * P, [0, 0, zs - P], [0, 0, 1]);
+      const r = core.fuse(sweepThread(rm - 0.3 * P, rM, P, H, zs)).intersect(revZ(prof)), v = R.measureVolume(r), bb = r.boundingBox.bounds;
+      thrDbg.push([k, Math.round(v)]);
+      if (v > vMin && v < Math.PI * Rb * Rb * len && Math.abs(bb[1][2] - z1) < 0.05 && Math.abs(bb[0][2] - (head ? z0 - 1 : z0)) < (head ? 1.05 : 0.05)) return r;
+    } catch (e) {}
+  }
+  return R.makeCylinder(rm, len, [0, 0, z0], [0, 0, 1]).fuse(sweepThread(rm - 0.3 * P, rM, P, Math.max(P, len - P * 0.6), z0 + P * 0.3));
+}
+/* Z ekseni etrafında döndürerek katı (profil: [yarıçap, z]) */
+function revZ(pts) { let pen = R.draw(pts[0]); for (let i = 1; i < pts.length; i++) pen = pen.lineTo(pts[i]); return pen.close().sketchOnPlane(new R.Plane([0, 0, 0], [1, 0, 0], [0, -1, 0])).revolve([0, 0, 1], { origin: [0, 0, 0] }); }
+/* Altıgen baş/somun: köşeler 30° pahlı (gerçek cıvata görünümü) */
+function hexChamf(s, h, z0, top, bot) {
+  let hx = hexPrism(s, h, z0); const e = s / Math.sqrt(3) + 0.2, rc = s * 0.475, t = Math.tan(Math.PI / 6), z1 = z0 + h;
+  const pts = [[0, z0 - 0.5]];
+  if (bot) pts.push([rc, z0], [e, z0 + (e - rc) * t]); else pts.push([e, z0 - 0.5]);
+  if (top) pts.push([e, z1 - (e - rc) * t], [rc, z1]); else pts.push([e, z1 + 0.5]);
+  pts.push([0, top ? z1 : z1 + 0.5]);
+  try { return hx.intersect(revZ(pts)); } catch (e2) { return hx; }
 }
 function hexPrism(s, h, z0) { return R.drawPolysides(s / Math.sqrt(3), 6).sketchOnPlane('XY').extrude(h).translate([0, 0, z0]); }
 function boltShape(op) {
   const T = THREAD[op.size] || THREAD.M3, clr = op.clr || 0;
-  if (op.kind === 'nut') { const m = T[3], hex = hexPrism(T[1], m, 0); return hex.cut(internalThreadTool(op.size, m + 1, clr).translate([0, 0, -0.25])); }
-  if (op.kind === 'stud') return externalThreadRod(op.size, op.len, clr, 0);
-  const k = T[2]; return hexPrism(T[1], k, 0).fuse(externalThreadRod(op.size, op.len, clr, k));
+  if (op.kind === 'nut') { const m = T[3], hex = hexChamf(T[1], m, 0, true, true); return hex.cut(internalThreadTool(op.size, m + 1, clr).translate([0, 0, -0.25])); }
+  if (op.kind === 'stud') return externalThreadRod(op.size, op.len, clr, 0, false);
+  const k = T[2]; return hexChamf(T[1], k, 0, false, true).fuse(externalThreadRod(op.size, op.len, clr, k, true));
 }
 function holeProfile(op, D) {
   if (op.size === 'D') { const r = Math.max(0.05, (op.dia || 1) / 2); return [[r, 0.05], [r, -D]]; }
@@ -1393,7 +1445,7 @@ function runOp(op, list) {
       const i = ix(op.id); let s2 = L[i].shape.clone();
       if (op.rot) s2 = s2.rotate(op.rot.a, op.rot.c, op.rot.ax);
       if (op.tr) s2 = s2.translate(op.tr);
-      set(i, s2); break;
+      if (op.copy) L.push({ id: op.newId, shape: s2 }); else set(i, s2); break;
     }
     case 'revolve': {
       if (op.fromSk != null) { const j = L.findIndex(b => b.id === op.fromSk); if (j >= 0) L.splice(j, 1); }
@@ -1789,7 +1841,7 @@ function faceCentroid(mi, gi) {
 const hoverLine = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff7a1a, depthTest: false, transparent: true }));
 hoverLine.renderOrder = 22; hoverLine.visible = false; scene.add(hoverLine);
 let hoverKey = '', hoverRaf = 0, hoverXY = null;
-const hoverFace = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+const hoverFace = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
 hoverFace.visible = false; hoverFace.renderOrder = 9; scene.add(hoverFace);
 function showHoverFace(b, gi) {
   const mi = meshInfo(b.shape), g = mi.groups[gi]; if (!g) { hoverFace.visible = false; return; }
@@ -2451,7 +2503,7 @@ function opName(op) {
     case 'scale': return `Ölçekle ×${fmt(op.f)} · ${B(op.id)}`;
     case 'shell': return `Kabuk ${fmt(op.th)} mm · ${B(op.id)}`;
     case 'hole': return `Delik ${H} · ${B(op.id)}`;
-    case 'xform': return `Oturt · ${B(op.id)}`;
+    case 'xform': return op.lbl === 'gz' ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)}` : op.lbl === 'copy' ? `Kopyala ${op.rot ? '+ döndür' : '+ taşı'} · ${B(op.id)}` : `Oturt · ${B(op.id)}`;
     case 'text': return `Yazı "${op.txt}" · ${op.mode === 'eng' ? 'kazındı' : 'kabartıldı'}`;
     case 'pipe': return `Boru Ø${fmt(op.d)}${op.di > 0 ? '/' + fmt(op.di) : ''} mm`;
     case 'loft': return `Geçiş ${fmt(op.bs)} → ${fmt(op.ts)} mm`;
@@ -2575,7 +2627,7 @@ const HELP = [
   { id: 'sketch', t: 'Çizim', d: 'Dikdörtgen, daire, çizgi', g: 'drag', s: ['Soldan <b>Dikdörtgen</b> ya da <b>Daire</b> seç, zemine veya bir yüzeye <b>sürükle</b>.', '<b>Çizgi</b> aracında nokta nokta dokun; ilk noktaya dönünce şekil kapanır. Yatay ve dikey çizgiler kendiliğinden düzelir.', 'Üst şeritten şekli değiştir: yuvarlak köşe, oval, altıgen…', 'Alttaki kutulara tam ölçü yazabilirsin.', 'Bir parçanın yüzeyine çizersen: dışarı çekince <b>ekler</b>, içeri itince <b>oyar</b>.'] },
   { id: 'push', t: 'İt / çek', d: 'Yüzeyleri uzat, içeri göm', g: 'up', demo: 'push', s: ['Bir yüzeye <b>bir kez dokun</b>, turuncu ok çıkar.', 'Oku <b>sürükle</b> ya da alttaki kutuya mesafe yaz.', '<b>✓</b> ile onayla. Eksi değer yüzeyi içeri iter.'] },
   { id: 'edge', t: 'Kenar yuvarlatma ve pah', d: 'Kenara iki kez dokun', g: 'dbl', demo: 'fillet', s: ['Kenara <b>iki kez dokun</b>, kenar maviye döner ve kenar menüsü açılır.', 'Başka kenarlara <b>tek dokunuşla</b> ekle. <b>Bağlı kenar</b> düğmesi birbirine bağlı kenarları tek seferde seçer.', '<b>Yuvarlat</b> ya da <b>Pah kır</b> seç, ölçüyü ver, <b>✓</b>.', 'Bir yüzeyin tüm kenarları için: yüzeye dokun → <b>Kenar yuvarlat</b>.'] },
-  { id: 'part', t: 'Parça işlemleri', d: 'Taşı, döndür, ayna, dizi', g: 'dbl', s: ['Parçaya <b>iki kez dokun</b> (kenardan uzakta), parça seçilir.', 'Üst şeritte: Taşı, Döndür, Ayna, Dizi, Ölçekle, Kopyala, Birleştir, Çıkar, Kesiştir, Hareket, Gizle, Sil.', '<b>Taşı</b> modunda renkli okları sürükle: kırmızı X, yeşil Y, mavi Z.', 'Tüm parçalar üstteki <b>katman</b> düğmesinde; renk ver, gizle, seç.'] },
+  { id: 'part', t: 'Parça işlemleri', d: 'Taşı, döndür, ayna, dizi', g: 'dbl', s: ['Parçaya <b>iki kez dokun</b> (kenardan uzakta), parça seçilir.', 'Seçili parçanın ortasında renkli tutamak çıkar: <b>okları çek</b> o yönde taşır, <b>yayları çek</b> o eksende döndürür (15°lere yapışır). Altındaki <b>Kopyala</b> açıksa çektiğinde kopyası oluşur.', 'Bilgisayarda: M taşı, R döndür, S ölçekle, H gizle, K hareket, Ctrl+D kopyala, Del sil, Esc bırak. Hiçbir şey seçili değilken L çizgi, R dikdörtgen, C daire, T yazı, P kalem.', 'Üst şeritte: Taşı, Döndür, Ayna, Dizi, Ölçekle, Kopyala, Birleştir, Çıkar, Kesiştir, Hareket, Gizle, Sil.', '<b>Taşı</b> modunda renkli okları sürükle: kırmızı X, yeşil Y, mavi Z.', 'Tüm parçalar üstteki <b>katman</b> düğmesinde; renk ver, gizle, seç.'] },
   { id: 'hole', t: 'Delik ve vida dişi', d: 'M2–M10, gerçek diş', g: 'tap', demo: 'hole', s: ['Soldan <b>Delik</b> aracını seç ya da bir yüzeye dokunup <b>Delik aç</b>.', 'Vida boyunu (M3, M6…) ve tipini seç: <b>Vida dişli</b> gerçek diş açar; Geçiş, Gömme, Havşa, Kılavuz, Insert.', 'Baskıda vida sıkı gelirse <b>Diş boşluğu</b>nu artır.', 'M2–M3 dişler normal yazıcıda zor çıkar; bu boylarda Insert ya da Kılavuz daha iyi.'] },
   { id: 'bolt', t: 'Cıvata, somun, dişli', d: 'Hazır makine parçaları', g: 'tap', s: ['<b>+</b> düğmesinden <b>Cıvata</b>: cıvata, somun ya da saplama; boy ve boyut seç.', '<b>Dişli</b>: diş sayısı ve modül ver. İki dişliyi <b>Hareket</b> menüsünde birbirine bağlayabilirsin.'] },
   { id: 'mate', t: 'Parçaları birleştirme', d: 'Yüzeye oturt, eş merkezli', g: 'tap', s: ['<b>Yüzeye oturt:</b> parçanın yüzeyine dokun → Yüzeye oturt → diğer parçanın yüzeyine dokun.', '<b>Eş merkezli:</b> milin yuvarlak kenarına iki kez dokun → Eş merkez → deliğin kenarına dokun.', 'Sonra gerekirse <b>Taşı</b> ile içeri kaydır.'] },
@@ -2678,6 +2730,8 @@ function updateOverlay() {
     ar.position.copy(pos); ar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), h.D); ar.scale.setScalar(s); ar.visible = true;
     if (!h.multi || (hd && hd.i === hs.indexOf(h))) label = { p: toScreen(pos.clone().addScaledVector(h.D, s)), t: (h.multi ? 'XYZ'[h.ai - 1] + ' ' : '') + fmt(h.get()) + ' mm' };
   }
+  updGizmo();
+  if (gzd) { const F = gzFrame(); if (F) label = { p: toScreen(F.C.clone().addScaledVector(gzd.D, gzd.k === 't' ? gzd.v : 0).addScaledVector(camera.up, gzd.k === 'r' ? F.r * 1.25 : -F.s * 0.45)), t: gzd.k === 't' ? `${'XYZ'[gzd.i]} ${fmt(gzd.v * gzd.sg[gzd.i])} mm` : `${'XYZ'[gzd.i]} ${fmt(gzd.th)}°` }; }
   if (!label && draft && draft.k === 'poly' && draft.cand && !draft.pts.length && SNAP[draft.cand.st] && SNAP[draft.cand.st][0]) label = { p: { x: draft.cand.sx, y: draft.cand.sy - 34 }, t: SNAP[draft.cand.st][0] };
   if (!label && draft && draft.k === 'poly' && draft.cand && draft.pts.length) {
     const L = draft.pts[draft.pts.length - 1], a = draft.cand.a;
@@ -2721,6 +2775,105 @@ function moveHandle(x, y) {
   h.set(snap(hd.v0 + d));
 }
 function endHandle() { hd = null; req(); }
+
+/* ---------------- Taşı / Döndür tutamağı (Shapr3D gibi): oklar taşır, yaylar döndürür ---------------- */
+const GZC = [0xe5484d, 0x30a46c, 0x3e7bfa], GZHOT = 0xff8a1f, EAX = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+const gzArcGeo = new THREE.TorusGeometry(1, 0.05, 8, 48, Math.PI / 2);
+const gzArcs = GZC.map(c => { const m = new THREE.Mesh(gzArcGeo, new THREE.MeshBasicMaterial({ color: c, depthTest: false, transparent: true, side: THREE.DoubleSide })); m.renderOrder = 21; m.matrixAutoUpdate = false; m.visible = false; scene.add(m); return m; });
+const gzDot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true })); gzDot.renderOrder = 22; gzDot.visible = false; scene.add(gzDot);
+const gzRing = new THREE.Mesh(new THREE.TorusGeometry(1, 0.022, 6, 120), new THREE.MeshBasicMaterial({ color: GZHOT, depthTest: false, transparent: true, opacity: 0.55 })); gzRing.renderOrder = 20; gzRing.matrixAutoUpdate = false; gzRing.visible = false; scene.add(gzRing);
+let gzCopy = false, gzd = null, gzHot = null, gzTipShown = false;
+function gzBody() {
+  if (tool !== 'select' || !sel || sel.k !== 'body' || edit || playing || pendingMate || pendingBool || draft || photoCal) return null;
+  const b = cur().find(b => b.id === sel.id); return b && !isSk(b) && !isHidden(b.id) ? b : null;
+}
+function gzFrame() {
+  const b = gzBody(); if (!b) return null; const g = VIS.get(b.shape); if (!g || !g.userData.mesh.geometry.boundingBox) return null;
+  const C = gzd ? gzd.C.clone() : g.userData.mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
+  const s = wppAt(camera.position.distanceTo(C)) * (wideUI() ? 96 : 84), d = camera.position.clone().sub(C);
+  const sg = gzd ? gzd.sg : [d.x >= 0 ? 1 : -1, d.y >= 0 ? 1 : -1, d.z >= 0 ? 1 : -1];
+  return { b, g, C, s, r: s * 0.64, sg };
+}
+const gzAxD = (F, i) => EAX[i].clone().multiplyScalar(F.sg[i]);
+function gzArcPt(F, i, t, C) { const j = (i + 1) % 3, k = (i + 2) % 3; return (C || F.C).clone().addScaledVector(EAX[j], F.r * Math.cos(t) * F.sg[j]).addScaledVector(EAX[k], F.r * Math.sin(t) * F.sg[k]); }
+function updGizmo() {
+  const F = gzFrame(), chip = $('#gzCopy');
+  if (!F) { if (gzDot.visible) { gzArcs.forEach(a => { a.visible = false; }); gzDot.visible = false; gzRing.visible = false; } if (!chip.hidden) chip.hidden = true; return; }
+  const C = F.C.clone(); if (gzd && gzd.k === 't') C.addScaledVector(gzd.D, gzd.v);
+  const act = gzd || gzHot;
+  for (let i = 0; i < 3; i++) {
+    const ar = arrows[i + 1], D = gzAxD(F, i);
+    ar.position.copy(C); ar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), D); ar.scale.setScalar(F.s);
+    ar.visible = !gzd || (gzd.k === 't' && gzd.i === i);
+    ar.children[0].material.color.setHex(act && act.k === 't' && act.i === i ? GZHOT : GZC[i]);
+    const m = gzArcs[i], j = (i + 1) % 3, k = (i + 2) % 3;
+    m.matrix.makeBasis(EAX[j].clone().multiplyScalar(F.sg[j]), EAX[k].clone().multiplyScalar(F.sg[k]), EAX[i]); m.matrix.scale(new THREE.Vector3(F.r, F.r, F.r)); m.matrix.setPosition(C);
+    m.visible = !gzd || (gzd.k === 'r' && gzd.i === i); m.material.color.setHex(act && act.k === 'r' && act.i === i ? GZHOT : GZC[i]);
+  }
+  gzDot.position.copy(C); gzDot.scale.setScalar(F.s * 0.07); gzDot.visible = true;
+  gzRing.visible = !!(gzd && gzd.k === 'r'); if (gzRing.visible) gzRing.matrix.copy(gzArcs[gzd.i].matrix);
+  const cs = toScreen(C); chip.hidden = !!gzd; chip.classList.toggle('on', gzCopy);
+  chip.style.left = cs.x - rect.left + 'px'; chip.style.top = cs.y - rect.top + 30 + 'px';
+  if (!gzTipShown && !wideUI()) { gzTipShown = true; toast('Okları çek: taşı · yayları çek: döndür', 2600); }
+}
+function gzHit(x, y, thr) {
+  const F = gzFrame(); if (!F) return null; rect = cv.getBoundingClientRect();
+  let best = null, bd = thr;
+  for (let i = 0; i < 3; i++) {
+    const D = gzAxD(F, i), d = segDist(x, y, toScreen(F.C.clone().addScaledVector(D, F.s * 0.3)), toScreen(F.C.clone().addScaledVector(D, F.s * 1.02))).d;
+    if (d < bd) { bd = d; best = { k: 't', i, D }; }
+    let q = toScreen(gzArcPt(F, i, 0));
+    for (let n = 1; n <= 12; n++) { const p = toScreen(gzArcPt(F, i, n / 12 * Math.PI / 2)), dd = segDist(x, y, q, p).d; if (dd < bd) { bd = dd; best = { k: 'r', i, D: EAX[i].clone() }; } q = p; }
+  }
+  return best && Object.assign(best, F);
+}
+function gzStart(h, x, y) {
+  rect = cv.getBoundingClientRect(); const cs = toScreen(h.C);
+  const base = { k: h.k, i: h.i, D: h.D, C: h.C.clone(), sg: h.sg.slice(), g: h.g, b: h.b };
+  if (h.k === 't') {
+    const b2 = toScreen(h.C.clone().add(h.D)); let vx = b2.x - cs.x, vy = b2.y - cs.y;
+    if (Math.hypot(vx, vy) < 0.05) { vx = 0; vy = -1 / wppAt(cam.dist); }
+    gzd = Object.assign(base, { x, y, vx, vy, v: 0 });
+  } else {
+    const a = Math.atan2(y - cs.y, x - cs.x);
+    gzd = Object.assign(base, { cx: cs.x, cy: cs.y, last: a, acc: 0, th: 0, toward: h.D.dot(camera.position.clone().sub(h.C)) > 0 });
+  }
+  hoverOff(); req();
+}
+const _gm = new THREE.Matrix4(), _gm2 = new THREE.Matrix4();
+function gzApply() {
+  const d = gzd, M = d.g.matrix; d.g.matrixAutoUpdate = false;
+  if (d.k === 't') M.makeTranslation(d.D.x * d.v, d.D.y * d.v, d.D.z * d.v);
+  else { M.makeTranslation(d.C.x, d.C.y, d.C.z); M.multiply(_gm.makeRotationAxis(d.D, d.th * Math.PI / 180)); M.multiply(_gm2.makeTranslation(-d.C.x, -d.C.y, -d.C.z)); }
+  d.g.matrixWorldNeedsUpdate = true; hl.matrixAutoUpdate = false; hl.matrix.copy(M); hl.matrixWorldNeedsUpdate = true; req();
+}
+function gzMove(x, y) {
+  const d = gzd; if (!d) return;
+  if (d.k === 't') d.v = snap(((x - d.x) * d.vx + (y - d.y) * d.vy) / (d.vx * d.vx + d.vy * d.vy));
+  else {
+    const a = Math.atan2(y - d.cy, x - d.cx); let da = a - d.last; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI; d.acc += da; d.last = a;
+    const deg = (d.toward ? -1 : 1) * d.acc * 180 / Math.PI, q15 = Math.round(deg / 15) * 15;
+    d.th = Math.abs(deg - q15) < 4 ? q15 : Math.round(deg);
+  }
+  gzApply();
+}
+function gzReset(d) { if (!d) return; d.g.matrixAutoUpdate = true; d.g.matrix.identity(); d.g.updateMatrix(); hl.matrixAutoUpdate = true; hl.matrix.identity(); hl.updateMatrix(); req(); }
+function gzCancel() { const d = gzd; gzd = null; gzReset(d); }
+async function gzEnd() {
+  const d = gzd; gzd = null; if (!d) return;
+  if ((d.k === 't' && Math.abs(d.v) < 1e-9) || (d.k === 'r' && Math.abs(d.th) < 1e-9)) { gzReset(d); return; }
+  const op = { t: 'xform', id: d.b.id, lbl: gzCopy ? 'copy' : 'gz', rot: d.k === 'r' ? { a: d.th, c: [d.C.x, d.C.y, d.C.z], ax: [d.D.x, d.D.y, d.D.z] } : null, tr: d.k === 't' ? [d.D.x * d.v, d.D.y * d.v, d.D.z * d.v] : null };
+  if (gzCopy) { op.copy = true; op.newId = nextId; }
+  const keep = gzCopy ? op.newId : d.b.id, ok = await commitOp(op);
+  gzReset(d);
+  if (ok) { if (gzCopy && meta[d.b.id] && meta[d.b.id].color != null) { meta[keep] = Object.assign({}, meta[keep], { color: meta[d.b.id].color }); saveMeta(); refreshMats(); showList(cur()); } sel = { k: 'body', id: keep }; rebuildHL(); renderPanel(); }
+}
+function gzHover(x, y) {
+  const h = gzHit(x, y, 14), k = h ? h.k + h.i : '';
+  if (k !== (gzHot ? gzHot.k + gzHot.i : '')) { gzHot = h ? { k: h.k, i: h.i } : null; cv.style.cursor = h ? 'grab' : ''; req(); }
+  return !!h;
+}
+
 
 /* ---------------- Alt panel ---------------- */
 const valCtl = (lab, v, min, max, step) => `<div class="val"><span>${lab}</span><input type="range" id="vr" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${lab}"><span class="num"><input type="number" id="vn" step="${step}" value="${v}" inputmode="decimal" aria-label="${lab} (mm)"><i>mm</i></span></div>`;
@@ -2957,8 +3110,25 @@ function renderPanel() {
   const pk = panelKey(); if (pk !== lastPK) { lastPK = pk; for (const el of [C, P]) { el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter'); } }
   C.innerHTML = top; C.scrollLeft = 0; C.hidden = !top; document.body.classList.toggle('hasctx', !!top);
   P.innerHTML = bot;
-  bindPanel(); updErr(); req();
+  if (wideUI() && !edit && sel && (sel.k === 'body' || sel.k === 'multi')) P.innerHTML = '';
+  updRail(); bindPanel(); updErr(); req();
 }
+const wideUI = () => matchMedia('(min-width: 820px) and (min-height: 540px)').matches;
+/* Geniş ekranda (PC, tablet) Shapr3D gibi: parça seçilince sol menü o parçanın komutlarına döner */
+function updRail() {
+  const rc = $('#railCtx'), main = document.querySelector('nav.tools:not(#railCtx)'); if (!rc || !main) return;
+  const on = wideUI() && !edit && tool === 'select' && sel && (sel.k === 'body' || sel.k === 'multi') && !pendingMate && !pendingBool;
+  rc.hidden = !on; main.hidden = on; if (!on) return;
+  const it = (a, ic, l, k = '', c = '') => `<button data-ra="${a}" class="${c}"><svg viewBox="0 0 24 24">${IC[ic] || ''}</svg><span>${l}</span>${k ? `<kbd>${k}</kbd>` : ''}</button>`;
+  const key = sel.k + ':' + (sel.id != null ? sel.id : sel.ids.join(',')) + ':' + multiMode;
+  if (rc.dataset.key === key) return; rc.dataset.key = key;
+  rc.innerHTML = sel.k === 'multi'
+    ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
+    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
+  rc.querySelectorAll('[data-ra]').forEach(b => b.addEventListener('click', () => act(b.dataset.ra)));
+}
+addEventListener('resize', () => { const rc = $('#railCtx'); if (rc) rc.dataset.key = ''; renderPanel(); });
+$('#gzCopy').addEventListener('click', () => { gzCopy = !gzCopy; toast(gzCopy ? 'Kopyalama açık: çektiğinde kopyası oluşur' : 'Kopyalama kapalı', 1600); req(); });
 const fmtIn = v => String(Math.round((+v || 0) * 1000) / 1000);
 function setVal(v) {
   if (!edit || !isFinite(v)) return;
@@ -3094,7 +3264,7 @@ function act(a) {
     const an = (meta[id] && meta[id].anim) || {}, b = cur().find(b => b.id === id), I = partAxisOf(b), isBolt = !!(boltOpOf(id) || (I && I.hasHead && !isGearId(id)));
     const mt = an.type || (isBolt ? 'screw' : 'spin');
     if (playing) setPlay(false);
-    return startBodyEdit({ type: 'motion', id, mt, ax: an.ax || (I ? 'part' : 'z'), rpm: an.rpm != null ? an.rpm : (mt === 'screw' ? Math.max(60, Math.min(240, Math.round((I ? I.len : 10) / pitchOf(b) * 10 / 10) * 10)) : 10), dist: an.dist != null ? an.dist : 20, per: an.per || 2, link: an.link != null ? String(an.link) : '', half: !!an.half,
+    return startBodyEdit({ type: 'motion', id, mt, ax: an.ax || (isBolt ? 'part' : 'z'), rpm: an.rpm != null ? an.rpm : (mt === 'screw' ? Math.max(40, Math.min(120, Math.round((I ? I.len : 10) / pitchOf(b) * 10 / 10) * 10)) : 10), dist: an.dist != null ? an.dist : 20, per: an.per || 2, link: an.link != null ? String(an.link) : '', half: !!an.half,
       pitch: an.pitch || pitchOf(b), tr: an.tr != null ? an.tr : (I ? Math.max(1, Math.round(I.len)) : 10), dir: an.dir || 'out', back: an.back !== false });
   }
   if (a === 'e-fillet' || a === 'e-chamfer') {
@@ -3173,7 +3343,7 @@ function updCats() {
     const el = document.querySelector(`.tools [data-cat="${k}"]`); if (!el) continue;
     const act = C.tools && C.tools.includes(tool), t = act ? tool : lastInCat[k];
     el.classList.toggle('on', !!act);
-    el.innerHTML = `<svg viewBox="0 0 24 24">${t ? toolIcon(t) : C.icon}</svg>${act ? toolName(tool) : C.name}`;
+    el.innerHTML = `<svg viewBox="0 0 24 24">${t ? toolIcon(t) : C.icon}</svg><span>${act ? toolName(tool) : C.name}</span>`;
     el.title = C.name; el.setAttribute('aria-label', C.name + ' menüsü');
   }
 }
@@ -3184,7 +3354,8 @@ function openFly(k) {
   const ic = svg => `<svg viewBox="0 0 24 24">${svg}</svg>`;
   let h = `<small>${C.name}</small>`;
   if (C.prims) h += [...document.querySelectorAll('#prims [data-prim]')].map(b => `<button data-fp="${b.dataset.prim}">${b.querySelector('svg').outerHTML}${b.textContent.trim()}</button>`).join('');
-  if (C.tools) h += C.tools.map(t => `<button data-ft="${t}" class="${tool === t ? 'on' : ''}">${ic(toolIcon(t))}${toolName(t)}</button>`).join('');
+  const KB = { line: 'L', rect: 'R', circle: 'C', text: 'T', free: 'P' };
+  if (C.tools) h += C.tools.map(t => `<button data-ft="${t}" class="${tool === t ? 'on' : ''}">${ic(toolIcon(t))}<span>${toolName(t)}</span>${KB[t] && wideUI() ? `<kbd>${KB[t]}</kbd>` : ''}</button>`).join('');
   if (C.acts) h += '<hr>' + C.acts.map(([a, l, g]) => `<button data-fa="${a}">${ic(g)}${l}</button>`).join('');
   f.innerHTML = h; f.dataset.cat = k; f.hidden = false;
   const r = btn.getBoundingClientRect(), pr = f.parentElement.getBoundingClientRect(), rail = btn.closest('.tools').getBoundingClientRect();
@@ -3488,6 +3659,7 @@ cv.addEventListener('pointerdown', e => {
     if (G && G.k === 'lineplace') dropCand();
     if (G && G.k === 'free') cancelFree();
     if (G && G.k === 'handle') endHandle();
+    if (G && G.k === 'gz') gzCancel();
     const [a, b] = [...P.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     G = { k: 'two', d, mx, my, d0: d, mx0: mx, my0: my, t0: performance.now(), moved: false, pv: pointUnder(mx, my) }; return;
   }
@@ -3495,6 +3667,7 @@ cv.addEventListener('pointerdown', e => {
   if (P.size > 3) return;
   if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2)) { G = { k: 'pan' }; return; }
   const quick = lastTap && performance.now() - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24;
+  if (!quick) { const gh = gzHit(e.clientX, e.clientY, e.pointerType === 'touch' ? 30 : 16); if (gh) { G = { k: 'gzpend', h: gh, x: e.clientX, y: e.clientY }; return; } }
   const hi_ = quick ? -1 : nearHandle(e.clientX, e.clientY, e.pointerType === 'touch' ? 40 : 24);
   if (hi_ >= 0) { G = { k: 'hpend', i: hi_, x: e.clientX, y: e.clientY }; return; }
   const drawPtr = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.button === 0) || (e.pointerType === 'touch' && !penSeen);
@@ -3505,7 +3678,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   const p = P.get(e.pointerId);
-  if (!p) { if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && !e.buttons) hoverAt(e.clientX, e.clientY, e.pointerType); return; }
+  if (!p) { if ((e.pointerType === 'pen' || e.pointerType === 'mouse') && !e.buttons) { if (gzHover(e.clientX, e.clientY)) { hoverOff(); return; } hoverAt(e.clientX, e.clientY, e.pointerType); } return; }
   if (hoverKey) hoverOff();
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
   if (!G) return;
@@ -3517,6 +3690,8 @@ cv.addEventListener('pointermove', e => {
     G.d = d; G.mx = mx; G.my = my; return;
   }
   if (G.k === 'hpend') { if (Math.hypot(e.clientX - G.x, e.clientY - G.y) > 6) { startHandle(G.i, G.x, G.y); G = { k: 'handle' }; } else return; }
+  if (G.k === 'gzpend') { if (Math.hypot(e.clientX - G.x, e.clientY - G.y) > 5) { gzStart(G.h, G.x, G.y); G = { k: 'gz' }; } else return; }
+  if (G.k === 'gz') { gzMove(e.clientX, e.clientY); return; }
   if (G.k === 'pend') {
     if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > 7) {
       G = { k: 'orbit' }; orbitPivot = null;
@@ -3535,7 +3710,8 @@ function pUp(e) {
   if (!P.has(e.pointerId)) return;
   P.delete(e.pointerId);
   if (G) {
-    if ((G.k === 'pend' || G.k === 'hpend') && e.type === 'pointerup') tap(e.clientX, e.clientY, e.pointerType);
+    if ((G.k === 'pend' || G.k === 'hpend' || G.k === 'gzpend') && e.type === 'pointerup') tap(e.clientX, e.clientY, e.pointerType);
+    else if (G.k === 'gz') { if (e.type === 'pointerup') gzEnd(); else gzCancel(); }
     else if (G.k === 'draw') { if (e.type === 'pointerup') endSketch(); else clearDraft(); }
     else if (G.k === 'handle') endHandle();
     else if (G.k === 'lineplace') { if (e.type === 'pointerup') placeCand(); else dropCand(); }
@@ -3558,9 +3734,15 @@ window.addEventListener('keydown', e => {
   else if (k === 'escape') cancelEdit();
   else if (k === 'enter') { if (draft && draft.k === 'poly') closePoly(); else applyEdit(); }
   else if ((k === 'delete' || k === 'backspace') && (sel || edit)) act('del');
+  else if ((e.ctrlKey || e.metaKey) && k === 'd' && sel && sel.k === 'body' && !edit) { e.preventDefault(); act('copy'); }
+  else if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'a') { e.preventDefault(); clearSel(); }
+  else if (!e.ctrlKey && !e.metaKey && !e.altKey && !edit) {
+    const B = sel && sel.k === 'body', M = B ? { m: 'move', r: 'rotate', s: 'scale', h: 'b-hide', k: 'motion' } : { l: 'line', r: 'rect', c: 'circle', t: 'text', p: 'free' };
+    if (M[k]) { e.preventDefault(); if (B) act(M[k]); else setTool(M[k]); }
+  }
 });
 
-window.__cad = { visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
+window.__cad = { gz: () => { const F = gzFrame(); return F && { C: F.C.toArray(), s: F.s, r: F.r, sg: F.sg }; }, dbgRod: (size, len, head) => { thrDbg = []; const t = performance.now(); const r = externalThreadRod(size, len, 0, 0, head); return { ms: Math.round(performance.now() - t), v: Math.round(R.measureVolume(r)), tries: thrDbg }; }, setEdit: o => { Object.assign(edit, o); renderPanel(); schedulePreview(); }, fit: () => fitView(), visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
 renderPanel();
 loadEngine();
 }
