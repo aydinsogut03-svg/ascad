@@ -8,7 +8,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ascad">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#eef1f5">
+<meta name="theme-color" content="#f7f5f0">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%228%208%2084%2084%22%3E%3Cpath%20d%3D%22M36%2071%20L38%2068.8%20L40%2068%20L42%2068.8%20L44%2071%20L46%2074%20L48%2077%20L50%2079.2%20L52%2080%20L54%2079.2%20L56%2077%20L58%2074%20L60%2071%20L62%2068.8%20L64%2068%20L66%2068.8%20L68%2071%20L70%2074%22%20fill%3D%22none%22%20stroke%3D%22%23e76f51%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3C/path%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23264653%22%20stroke-width%3D%224.5%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M50%2018%20L30%2084%22%3E%3C/path%3E%3Cpath%20d%3D%22M50%2018%20L68%2066%22%3E%3C/path%3E%3Cpath%20d%3D%22M40%2050%20Q50%2055%2060%2050%22%3E%3C/path%3E%3C/g%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2214%22%20r%3D%226%22%20fill%3D%22%23264653%22%3E%3C/circle%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2214%22%20r%3D%222.2%22%20fill%3D%22%23ffffff%22%3E%3C/circle%3E%3Cpath%20d%3D%22M65%2063%20L72%2063%20L70%2074%20Z%22%20fill%3D%22%23e76f51%22%3E%3C/path%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -204,7 +205,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
 .dlg h2{margin:0 0 8px;font-size:22px;letter-spacing:-.01em}
 .dlg p,.dlg li{color:var(--mute);font-size:14px}.dlg ul{padding-left:18px}
 .dlg a{color:var(--acc)}
-#load{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 30%,var(--vp1),var(--vp2));text-align:center;padding:24px}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 30%,var(--vp1),var(--vp2));text-align:center;padding:24px;z-index:60}
 #load h1{font-size:34px;margin:14px 0 4px;letter-spacing:-.02em;line-height:1.05}
 #load p{color:var(--mute);margin:6px 0}
 .lbar{width:220px;height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:18px auto}
@@ -221,7 +222,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
 
   <header class="bar">
     <div class="brand card">
-      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="#1f6feb"/><path d="M12 12l8.5-4.7M12 12v9.5M12 12L3.5 7.3" stroke="#fff" stroke-width="1.6" fill="none"/><circle cx="12" cy="12" r="2" fill="#ff7a1a"/></svg>
+      <svg width="28" height="28" viewBox="8 8 84 84" aria-hidden="true"><path d="M36 71 L38 68.8 L40 68 L42 68.8 L44 71 L46 74 L48 77 L50 79.2 L52 80 L54 79.2 L56 77 L58 74 L60 71 L62 68.8 L64 68 L66 68.8 L68 71 L70 74" fill="none" stroke="#e76f51" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path><g fill="none" stroke="#264653" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 18 L30 84"></path><path d="M50 18 L68 66"></path><path d="M40 50 Q50 55 60 50"></path></g><circle cx="50" cy="14" r="6" fill="#264653"></circle><circle cx="50" cy="14" r="2.2" fill="#ffffff"></circle><path d="M65 63 L72 63 L70 74 Z" fill="#e76f51"></path></svg>
       ascad <small>beta</small>
     </div>
     <div class="acts card">
@@ -282,12 +283,12 @@ input[type=range]{width:100%;height:44px;accent-color:var(--acc);background:none
 
   <div id="load">
     <div>
-      <svg width="64" height="64" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="#1f6feb"/><path d="M12 12l8.5-4.7M12 12v9.5M12 12L3.5 7.3" stroke="#fff" stroke-width="1.6" fill="none"/><circle cx="12" cy="12" r="2" fill="#ff7a1a"/></svg>
+      <svg width="88" height="88" viewBox="8 8 84 84" aria-hidden="true"><path d="M36 71 L38 68.8 L40 68 L42 68.8 L44 71 L46 74 L48 77 L50 79.2 L52 80 L54 79.2 L56 77 L58 74 L60 71 L62 68.8 L64 68 L66 68.8 L68 71 L70 74" fill="none" stroke="#e76f51" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path><g fill="none" stroke="#264653" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M50 18 L30 84"></path><path d="M50 18 L68 66"></path><path d="M40 50 Q50 55 60 50"></path></g><circle cx="50" cy="14" r="6" fill="#264653"></circle><circle cx="50" cy="14" r="2.2" fill="#ffffff"></circle><path d="M65 63 L72 63 L70 74 Z" fill="#e76f51"></path></svg>
       <h1>ascad</h1>
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.1</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.3</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
