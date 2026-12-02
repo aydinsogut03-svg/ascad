@@ -296,6 +296,17 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
 .jrow>i{width:10px;height:10px;border-radius:50%;flex:none}
 .jrow>span{flex:1;min-width:0;line-height:1.3}.jrow small{display:block;color:var(--mute);font-size:11.5px}
 .jrow .btn{height:30px;padding:0 9px;font-size:12px}
+#skLab{position:absolute;inset:0;pointer-events:none;z-index:9}
+#skLab b{position:absolute;transform:translate(-50%,-50%);background:#fff;color:#1f2933;border:1.5px solid #9aa5b1;font-size:12px;font-weight:800;padding:3px 7px;border-radius:7px;pointer-events:auto;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.18);cursor:pointer;display:flex;gap:4px;align-items:center}
+#skLab b i{font-style:normal;color:#3e7bfa}
+#skLab b.lk{border-color:#3e7bfa;color:#1d4ed8}
+#skLab b.on{background:#ff7a1a;border-color:#ff7a1a;color:#fff}#skLab b.on i{color:#fff}
+.cons{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px;max-height:22vh;overflow:auto}
+.cchip{display:inline-flex;align-items:center;gap:5px;background:var(--soft);border-radius:999px;padding:3px 4px 3px 10px;font-size:12px;font-weight:700}
+.cchip small{color:var(--mute);font-weight:600}
+.cchip button{width:22px;height:22px;border-radius:50%;font-size:11px;color:var(--mute)}
+.cchip button:hover{background:var(--line)}
+small.mute{color:var(--mute);font-size:12px;line-height:1.4}
 </style>
 </head>
 <body>
@@ -371,6 +382,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
   <section id="panel" class="card" aria-live="polite"></section>
   <div id="player" class="card" hidden role="toolbar" aria-label="Animasyon oynatıcı"></div>
   <div id="dimsBox" hidden></div>
+  <div id="skLab" hidden></div>
   <div id="dim" hidden></div>
   <button id="gzCopy" hidden aria-label="Kopyalayarak taşı / döndür">Kopyala</button>
   <button id="gzGrp" hidden aria-label="Bağlı parçalarla birlikte taşı">Bağlılarla</button>
@@ -390,7 +402,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 3.0</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 3.1</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -1379,6 +1391,10 @@ function runOp(op, list) {
       const i = ix(op.id), base = L[i].shape, tool = texSolid(op, base);
       set(i, op.mode === 'eng' ? base.clone().cut(tool) : base.clone().fuse(tool)); break;
     }
+    case 'skset': {
+      const i = ix(op.id), k = op.sk, face = drawingOf(k).sketchOnPlane(new R.Plane(k.o, k.xd, k.n)).face();
+      L[i] = { id: op.id, shape: face, skd: k }; break;
+    }
     case 'sketch': {
       const k = op.sk, face = drawingOf(k).sketchOnPlane(new R.Plane(k.o, k.xd, k.n)).face();
       L.push({ id: op.newId, shape: face, skd: k }); break;
@@ -1620,6 +1636,7 @@ function schedulePreview() {
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); } return; }
   if (edit.type === 'photocal') return;
   if (edit.type === 'joint' || edit.type === 'jlist') { renderPanel(); return; }
+  if (edit.type === 'skcons') return;
   if (edit.type === 'gearchk') { edit.sweep = null; const r = $('#gcRep'); if (r) r.innerHTML = gcHtml(edit); return; }
   if (edit.type === 'motion') { pvT0 = performance.now(); const sm = document.querySelector('#ctx .ttl span'); if (sm) sm.textContent = FORMS.motion.h(edit); req(); return; }
   if (edit.type === 'hole' && edit.fb && edit.hpl) { const P = toWorld(edit.hpl, edit.fb[0] + (+edit.ox || 0), edit.fb[2] + (+edit.oy || 0)); edit.p = [P.x, P.y, P.z]; holeMark(P); }
@@ -1666,6 +1683,7 @@ async function applyEdit() {
   if (edit.type === 'motion') { saveMotion(edit); return; }
   if (edit.type === 'gearchk') { edit = null; renderPanel(); return; }
   if (edit.type === 'jlist') { edit = null; renderPanel(); return; }
+  if (edit.type === 'skcons') { const E = edit; edit = null; skDraw(); clearDraft(); if (JSON.stringify(E.sk) === E.orig) { renderPanel(); return; } const k = Object.assign({}, E.sk); if (k.k === 'poly' && k.arcs && !k.arcs.some(Boolean)) delete k.arcs; await commitOp({ t: 'skset', id: E.id, sk: k }); sel = { k: 'sketch', id: E.id }; rebuildHL(); renderPanel(); return; }
   if (edit.type === 'joint') { const E = edit; addJoint(E.a, E.b, E.jt, { c: E.c, ax: E.ax }); edit = E.back ? { type: 'jlist' } : null; if (!E.back) { setTool('select'); } renderPanel(); toast(`${JT[E.jt]} bağlantı kuruldu`); return; }
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); if (!savePhoto()) toast('Fotoğraf kalıcı kaydedilemedi (çok büyük)'); } edit = null; renderPanel(); return; }
   if (edit.type === 'photocal') {
@@ -1698,7 +1716,7 @@ async function commitOp(op) {
   catch (e) { console.warn(e); toast(op.t === 'bool' ? 'Bu iki gövdeyle işlem yapılamadı' : 'İşlem yapılamadı'); return false; }
   finally { setBusy(false); }
 }
-function cancelEdit() { splitPlane.visible = false; if (edit && edit.type === 'photo' && edit.orig && photo) { Object.assign(photo, edit.orig); photoUpd(); } photoCal = null; edit = null; sel = null; pendingBool = null; pendingMate = null; clearDraft(); showList(cur()); rebuildHL(); renderPanel(); }
+function cancelEdit() { if (edit && edit.type === 'skcons') { edit = null; skDraw(); clearDraft(); } splitPlane.visible = false; if (edit && edit.type === 'photo' && edit.orig && photo) { Object.assign(photo, edit.orig); photoUpd(); } photoCal = null; edit = null; sel = null; pendingBool = null; pendingMate = null; clearDraft(); showList(cur()); rebuildHL(); renderPanel(); }
 function clearSel() { edit = null; sel = null; pendingBool = null; pendingMate = null; clearDraft(); rebuildHL(); renderPanel(); }
 
 function rebuildHL() {
@@ -1784,6 +1802,7 @@ function pickEdge(x, y, thr, filter) {
 let lastTap = null;
 function tap(x, y, type) {
   rect = cv.getBoundingClientRect();
+  if (edit && edit.type === 'skcons') { skTap(x, y); return; }
   const thr = type === 'touch' ? 18 : type === 'pen' ? 8 : 9;
   if (playing) { setPlay(false); }
   if (edit && edit.type === 'move' && edit.p2p) {
@@ -2443,6 +2462,152 @@ function pairG(a, b) {
   return { a, b, dist, al, ideal, bl: dist - ideal, dz, del, sameM: Math.abs(a.m - b.m) < 1e-6 };
 }
 
+
+/* =================== KISITLI ÇİZİM (Shapr3D / SolidWorks gibi ölçü ve kurallar) ===================
+   Çizimin kenarlarına kural verilir: yatay, dikey, paralel, dik, eşit, uzunluk, açı. Bir ölçü değişince çözücü çizimi yeniden kurar. */
+const CNAME = { h: 'Yatay', v: 'Dikey', len: 'Uzunluk', par: 'Paralel', perp: 'Dik', eq: 'Eşit', ang: 'Açı' }, CGLY = { h: '━', v: '┃', par: '∥', perp: '⊥', eq: '=', ang: '∠' };
+const skSegs = sk => sk.pts.length;
+function segIsArc(sk, i) { return !!(sk.arcs && sk.arcs[i]); }
+function consResid(X, cons, X0, w0, wr = 0.02) {
+  const n = X.length / 2, r = [];
+  const D = i => { const j = (i + 1) % n; return [X[2 * j] - X[2 * i], X[2 * j + 1] - X[2 * i + 1]]; };
+  for (const c of cons) {
+    if (c.i >= n || (c.j != null && c.j >= n)) continue;
+    const a = D(c.i), la = Math.hypot(a[0], a[1]) || 1e-9;
+    if (c.t === 'h') r.push(a[1]); else if (c.t === 'v') r.push(a[0]); else if (c.t === 'len') r.push(la - c.val);
+    else { const b = D(c.j), lb = Math.hypot(b[0], b[1]) || 1e-9, cr = (a[0] * b[1] - a[1] * b[0]) / (la * lb), dt = (a[0] * b[0] + a[1] * b[1]) / (la * lb);
+      if (c.t === 'par') r.push(cr * 10); else if (c.t === 'perp') r.push(dt * 10); else if (c.t === 'eq') r.push(la - lb);
+      else if (c.t === 'ang') { const t = c.val * Math.PI / 180; r.push((cr - Math.sin(t)) * 10, (dt - Math.cos(t)) * 10); } }
+  }
+  const nc = r.length;
+  for (let k = 0; k < X.length; k++) r.push((X[k] - X0[k]) * (k < 2 ? w0 : wr));
+  return { r, nc };
+}
+function solveCons(pts, cons) {
+  /* Kademeli çözüm: önce eski yerine yakın kalarak, sonra kuralları tam sağlayacak şekilde inceltir */
+  let P = pts, R1 = null;
+  for (const sc of [1, 0.03, 0.001]) { R1 = solveCons1(P, cons, sc); P = R1.pts; }
+  return R1;
+}
+function solveCons1(pts, cons, sc) {
+  const X0 = Float64Array.from(pts.flat()), N = X0.length; let X = X0.slice();
+  const w0 = 3 * sc, f = X => consResid(X, cons, X0, w0, 0.02 * sc), cost = R0 => R0.r.reduce((s, v) => s + v * v, 0);
+  let cur0 = f(X), c0 = cost(cur0), lam = 1e-3;
+  for (let it = 0; it < 120; it++) {
+    const m = cur0.r.length, J = new Float64Array(m * N), h = 1e-6;
+    for (let k = 0; k < N; k++) { const Xp = X.slice(); Xp[k] += h; const rp = f(Xp).r; for (let q = 0; q < m; q++) J[q * N + k] = (rp[q] - cur0.r[q]) / h; }
+    const A = new Float64Array(N * N), g = new Float64Array(N);
+    for (let q = 0; q < m; q++) for (let a = 0; a < N; a++) { const ja = J[q * N + a]; if (!ja) continue; g[a] += ja * cur0.r[q]; for (let b = 0; b < N; b++) A[a * N + b] += ja * J[q * N + b]; }
+    let improved = false;
+    for (let tries = 0; tries < 8 && !improved; tries++) {
+      const M = A.slice(), rhs = Array.from(g, v => -v); for (let a = 0; a < N; a++) M[a * N + a] += lam * (A[a * N + a] + 1e-9) + 1e-12;
+      const d = gaussSolve(M, rhs, N); if (!d) { lam *= 10; continue; }
+      const Xn = X.map((v, k) => v + d[k]), Rn = f(Xn), cn = cost(Rn);
+      if (cn < c0) { X = Xn; cur0 = Rn; const dc = c0 - cn; c0 = cn; lam = Math.max(1e-9, lam / 4); improved = true; if (dc < 1e-16) it = 999; } else lam *= 6;
+    }
+    if (!improved) break;
+  }
+  let worst = 0; for (let q = 0; q < cur0.nc; q++) worst = Math.max(worst, Math.abs(cur0.r[q]));
+  const out = []; for (let k = 0; k < N; k += 2) out.push([X[k], X[k + 1]]);
+  return { pts: out, ok: worst < 2e-3, worst };
+}
+function gaussSolve(M, b, n) {
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(M[r * n + c]) > Math.abs(M[p * n + c])) p = r;
+    if (Math.abs(M[p * n + c]) < 1e-15) return null;
+    if (p !== c) { for (let k = 0; k < n; k++) { const t = M[c * n + k]; M[c * n + k] = M[p * n + k]; M[p * n + k] = t; } const t = b[c]; b[c] = b[p]; b[p] = t; }
+    for (let r = c + 1; r < n; r++) { const f = M[r * n + c] / M[c * n + c]; if (!f) continue; for (let k = c; k < n; k++) M[r * n + k] -= f * M[c * n + k]; b[r] -= f * b[c]; }
+  }
+  const x = new Array(n); for (let r = n - 1; r >= 0; r--) { let s2 = b[r]; for (let k = r + 1; k < n; k++) s2 -= M[r * n + k] * x[k]; x[r] = s2 / M[r * n + r]; }
+  return x;
+}
+/* Yay kenarlarının şişkinliğini koru (uç noktaları değişince yay yeniden kurulur) */
+function arcBulges(sk) { const n = sk.pts.length; return (sk.arcs || []).map((m, i) => { if (!m) return null; const a = sk.pts[i], b = sk.pts[(i + 1) % n], cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-9, nx = -(b[1] - a[1]) / L, ny = (b[0] - a[0]) / L; return ((m[0] - cx) * nx + (m[1] - cy) * ny) / L; }); }
+function rebuildArcs(pts, bul) { if (!bul) return undefined; const n = pts.length; return bul.map((s2, i) => { if (s2 == null) return null; const a = pts[i], b = pts[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / (L || 1), ny = (b[0] - a[0]) / (L || 1); return [(a[0] + b[0]) / 2 + nx * s2 * L, (a[1] + b[1]) / 2 + ny * s2 * L]; }); }
+/* Kendiliğinden kurallar: neredeyse yatay/dikey çizilen kenarlar */
+function inferCons(sk) {
+  const n = sk.pts.length, out = [];
+  for (let i = 0; i < n; i++) { if (segIsArc(sk, i)) continue; const a = sk.pts[i], b = sk.pts[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 1e-6) continue; if (Math.abs(dy) / L < 0.009) out.push({ t: 'h', i, auto: 1 }); else if (Math.abs(dx) / L < 0.009) out.push({ t: 'v', i, auto: 1 }); }
+  return out;
+}
+function rectToPoly(k) {
+  const x0 = k.cx - k.w / 2, x1 = k.cx + k.w / 2, y0 = k.cy - k.l / 2, y1 = k.cy + k.l / 2;
+  return Object.assign({}, k, { k: 'poly', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], arcs: undefined, rr: 0, cons: [{ t: 'h', i: 0 }, { t: 'v', i: 1 }, { t: 'h', i: 2 }, { t: 'v', i: 3 }, { t: 'len', i: 0, val: k.w }, { t: 'len', i: 1, val: k.l }] });
+}
+const segLen = (P, i) => { const n = P.length, a = P[i], b = P[(i + 1) % n]; return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+function segAngle(P, i, j) { const n = P.length, d = k => [P[(k + 1) % n][0] - P[k][0], P[(k + 1) % n][1] - P[k][1]], a = d(i), b = d(j); return Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]) * 180 / Math.PI; }
+const skSelMat = new THREE.LineBasicMaterial({ color: 0xff7a1a, depthTest: false });
+const skSel = new THREE.LineSegments(new THREE.BufferGeometry(), skSelMat); skSel.renderOrder = 18; skSel.visible = false; scene.add(skSel);
+function skconsStart(id) {
+  const it = cur().find(b => b.id === id); if (!it || !it.skd) return;
+  let k = JSON.parse(JSON.stringify(it.skd));
+  if (k.k === 'rect' && !(k.rr > 0)) k = rectToPoly(k);
+  if (k.k === 'poly' && !k.cons) k.cons = inferCons(k);
+  commitPending(); if (playing) setPlay(false);
+  edit = { type: 'skcons', id, sk: k, orig: JSON.stringify(it.skd), seg: [], solved: k.k === 'poly' ? k.pts : null, ok: true }; sel = null;
+  if (k.k === 'poly') skSolve(edit);
+  rebuildHL(); renderPanel(); skDraw();
+}
+function skSolve(E) {
+  const k = E.sk; if (k.k !== 'poly') return;
+  const bul = arcBulges(k), cs = k.cons.filter(c => !segIsArc(k, c.i) && (c.j == null || !segIsArc(k, c.j)));
+  const R2 = cs.length ? solveCons(k.pts, cs) : { pts: k.pts, ok: true };
+  E.ok = R2.ok; if (R2.ok) { k.pts = R2.pts; if (bul) k.arcs = rebuildArcs(k.pts, bul); }
+}
+function skPath(k) { if (k.k === 'poly') return k.arcs ? pathPts(k.pts, k.arcs, true) : k.pts; const B = profBox(k); if (k.k === 'circle' || k.k === 'ellipse') { const o = []; const N = k.k === 'circle' && k.sides >= 3 ? k.sides : 64; for (let q = 0; q < N; q++) { const t = q / N * Math.PI * 2 + (k.sides >= 3 ? Math.PI / 2 : 0); o.push(k.k === 'circle' ? [k.cx + k.r * Math.cos(t), k.cy + k.r * Math.sin(t)] : [(B[0] + B[1]) / 2 + (B[1] - B[0]) / 2 * Math.cos(t), (B[2] + B[3]) / 2 + (B[3] - B[2]) / 2 * Math.sin(t)]); } return o; } return [[B[0], B[2]], [B[1], B[2]], [B[1], B[3]], [B[0], B[3]]]; }
+let skHid = null;
+function skDraw() {
+  const E = edit; if (!E || E.type !== 'skcons') { skSel.visible = false; $('#skLab').hidden = true; if (skHid) { skHid.visible = true; skHid = null; req(); } return; }
+  { const it = cur().find(b => b.id === E.id), g = it && VIS.get(it.shape); if (g && g !== skHid) { if (skHid) skHid.visible = true; skHid = g; g.visible = false; } }
+  const k = E.sk; setLine(draftLine, skPath(k).map(p => toWorld(k, p[0], p[1], 0.02)));
+  const segs = []; if (k.k === 'poly') for (const i of E.seg) { const n = k.pts.length; segs.push(toWorld(k, ...k.pts[i], 0.03), toWorld(k, ...k.pts[(i + 1) % n], 0.03)); }
+  skSel.geometry.dispose(); skSel.geometry = new THREE.BufferGeometry().setFromPoints(segs); skSel.visible = segs.length > 0;
+  const box = $('#skLab'); box.hidden = k.k !== 'poly';
+  if (k.k === 'poly') {
+    const n = k.pts.length;
+    box.innerHTML = k.pts.map((_, i) => { if (segIsArc(k, i)) return '<b hidden></b>'; const cs = k.cons.filter(c => c.i === i || c.j === i), gl = cs.filter(c => CGLY[c.t]).map(c => CGLY[c.t]).join(''), L = cs.some(c => c.t === 'len' && c.i === i); return `<b data-si="${i}" class="${E.seg.includes(i) ? 'on' : ''} ${L ? 'lk' : ''}">${gl ? `<i>${gl}</i>` : ''}${fmt(Math.round(segLen(k.pts, i) * 100) / 100)}</b>`; }).join('');
+    box.querySelectorAll('[data-si]').forEach(el => el.addEventListener('click', ev => { ev.stopPropagation(); skPick(+el.dataset.si); }));
+  }
+  placeSkLab(); req();
+}
+function placeSkLab() {
+  const E = edit, box = $('#skLab'); if (!E || E.type !== 'skcons' || box.hidden) return; const k = E.sk, n = k.pts.length;
+  [...box.children].forEach((el, i) => { if (i >= n || el.hidden) return; const a = k.pts[i], b = k.pts[(i + 1) % n], s2 = toScreen(toWorld(k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.02)); el.style.left = (s2.x - rect.left) + 'px'; el.style.top = (s2.y - rect.top) + 'px'; });
+}
+function skPick(i) { const E = edit; if (!E || E.type !== 'skcons') return; const at = E.seg.indexOf(i); if (at >= 0) E.seg.splice(at, 1); else { E.seg.push(i); if (E.seg.length > 2) E.seg.shift(); } E.lenv = E.seg.length === 1 ? Math.round(segLen(E.sk.pts, E.seg[0]) * 1000) / 1000 : undefined; E.angv = E.seg.length === 2 ? Math.round(Math.abs(segAngle(E.sk.pts, E.seg[0], E.seg[1])) * 100) / 100 : undefined; renderPanel(); skDraw(); }
+function skTap(x, y) {
+  const E = edit, k = E.sk; if (k.k !== 'poly') return; rect = cv.getBoundingClientRect();
+  const n = k.pts.length; let best = -1, bd = 26;
+  for (let i = 0; i < n; i++) { if (segIsArc(k, i)) continue; const a = toScreen(toWorld(k, ...k.pts[i])), b = toScreen(toWorld(k, ...k.pts[(i + 1) % n])), d = segDist(x, y, a, b).d; if (d < bd) { bd = d; best = i; } }
+  if (best >= 0) skPick(best); else { E.seg = []; renderPanel(); skDraw(); }
+}
+function skAddCons(c) {
+  const E = edit, k = E.sk, before = JSON.stringify(k.pts);
+  k.cons = k.cons.filter(o => !(o.t === c.t && o.i === c.i && o.j === c.j) && !(c.t === 'len' && o.t === 'len' && o.i === c.i) && !(c.t === 'ang' && o.t === 'ang' && ((o.i === c.i && o.j === c.j) || (o.i === c.j && o.j === c.i))) && !((c.t === 'h' && o.t === 'v' || c.t === 'v' && o.t === 'h') && o.i === c.i));
+  k.cons.push(c); skSolve(E);
+  if (!E.ok) { k.cons.pop(); k.pts = JSON.parse(before); skSolve(E); E.ok = true; toast('Bu kural öteki kurallarla çelişiyor, eklenmedi', 2600); }
+  if (E.seg.length === 1) E.lenv = Math.round(segLen(k.pts, E.seg[0]) * 1000) / 1000;
+  renderPanel(); skDraw();
+}
+function skPanel(E) {
+  const okRow = () => `<p class="err" id="perr"></p><div class="row" style="justify-content:flex-end;margin-top:6px"><button class="ok" id="bOk" data-a="ok" aria-label="Uygula"><svg viewBox="0 0 24 24">${IC.check}</svg></button><button class="cx" data-a="cancel" aria-label="Vazgeç"><svg viewBox="0 0 24 24">${IC.x}</svg></button></div>`;
+  const k = E.sk, ic = c => `<svg viewBox="0 0 24 24">${IC[c] || ''}</svg>`;
+  if (k.k !== 'poly') {
+    const F = k.k === 'circle' ? [['r', 'Yarıçap'], ['cx', 'Merkez X'], ['cy', 'Merkez Y']].concat(k.sides >= 3 ? [['sides', 'Kenar sayısı']] : []) : k.k === 'ellipse' ? [['w', 'Genişlik'], ['l', 'Yükseklik'], ['rot', 'Açı'], ['cx', 'Merkez X'], ['cy', 'Merkez Y']] : [['w', 'Genişlik'], ['l', 'Uzunluk'], ['rr', 'Köşe yuvarlatma'], ['cx', 'Merkez X'], ['cy', 'Merkez Y']];
+    return { top: `<div class="ttl"><b>Ölçüler</b><span>Değeri yaz, çizim güncellenir</span></div>`, bot: `<div class="fields">${F.map(([f, l]) => `<div><label>${l}</label><span class="num"><input type="number" data-skf="${f}" value="${fmtIn(k[f] || 0)}" step="0.5" inputmode="decimal"><i>${f === 'sides' ? 'adet' : f === 'rot' ? '°' : 'mm'}</i></span></div>`).join('')}</div>${okRow()}` };
+  }
+  const S = E.seg, t2 = (a, i2, l, c = '') => `<button class="tile ${c}" data-a="${a}">${ic(i2)}<span>${l}</span></button>`;
+  let top = `<div class="ttl"><b>Ölçü ve kurallar</b><span>${S.length ? (S.length === 1 ? '1 kenar seçili' : '2 kenar seçili') : 'Kenara ya da ölçüye dokun'}${E.ok ? '' : ' · çözülemedi'}</span></div>`;
+  if (S.length === 1) top += t2('skc-h', 'sq', 'Yatay') + t2('skc-v', 'sq', 'Dikey');
+  if (S.length === 2) top += t2('skc-par', 'mirror', 'Paralel') + t2('skc-perp', 'rsq', 'Dik') + t2('skc-eq', 'chain', 'Eşit');
+  let bot = '';
+  if (S.length === 1) bot += `<div class="fields"><div class="wide"><label>Kenar uzunluğu (yaz, Enter)</label><span class="num"><input type="number" id="skLen" value="${fmtIn(E.lenv)}" step="0.5" inputmode="decimal"><i>mm</i></span></div></div><div class="chips"><button class="btn" data-a="skc-len">Uzunluğu sabitle</button></div>`;
+  if (S.length === 2) bot += `<div class="fields"><div class="wide"><label>Aradaki açı</label><span class="num"><input type="number" id="skAng" value="${fmtIn(E.angv)}" step="1" inputmode="decimal"><i>°</i></span></div></div><div class="chips"><button class="btn" data-a="skc-ang">Açıyı sabitle</button></div>`;
+  const list = k.cons.map((c, q) => (S.length && !S.includes(c.i) && !S.includes(c.j)) ? '' : `<span class="cchip">${CGLY[c.t] || '↔'} ${CNAME[c.t]}${c.val != null ? ' ' + fmt(Math.round(c.val * 100) / 100) + (c.t === 'ang' ? '°' : '') : ''} <small>${c.j != null ? `K${c.i + 1}–K${c.j + 1}` : `K${c.i + 1}`}</small><button data-a="skc-del-${q}" aria-label="Kuralı sil">✕</button></span>`).join('');
+  bot += `<div class="cons">${list || '<small class="mute">Henüz kural yok. Bir kenara dokun: yatay, dikey, uzunluk. İki kenar seç: paralel, dik, eşit, açı.</small>'}</div>${okRow()}`;
+  return { top, bot };
+}
+
 /* =================== MONTAJ: bağlantılar (SolidWorks "mate" / Fusion "joint") ===================
    Parçalar birbirine bağlanır; hareket bağlantılar üzerinden bütün sisteme yayılır, taşıyınca bağlılar birlikte gelir. */
 const JKEY = 'ascad.joints';
@@ -2840,6 +3005,7 @@ function opName(op) {
     case 'many': return `${{ move: 'Taşı', del: 'Sil', copy: 'Kopyala', fuse: 'Birleştir' }[op.act]} · ${op.ids.length} parça`;
     case 'split': return `Ayır · ${B(op.id)} → ${B(op.newId)}`;
     case 'texture': return `Desen · ${TEX_NAMES[op.tip]} · ${op.mode === 'eng' ? 'kazındı' : 'kabartıldı'}`;
+    case 'skset': return `Çizim ölçüleri · ${B(op.id)}`;
     case 'sketch': return `Çizim · ${{ rect: 'dikdörtgen', circle: op.sk.sides >= 3 ? op.sk.sides + ' kenarlı' : 'daire', ellipse: 'elips', poly: 'çizgi şekli' }[op.sk.k] || ''}`;
     case 'extrude': { const k = { rect: 'Dikdörtgen', circle: op.sides >= 3 ? op.sides + ' kenarlı çokgen' : 'Daire', ellipse: 'Elips', poly: op.arcs ? 'Yaylı şekil' : 'Çizgi şekli' }[op.k]; return op.target != null ? `${k} · ${op.h > 0 ? 'eklendi' : 'oyuldu'} (${fmt(Math.abs(op.h))} mm) · ${B(op.target)}` : `${k} · ${fmt(op.h)} mm yükseltildi`; }
     case 'revolve': return `Döndürerek yapıldı (${fmt(op.ang)}°)`;
@@ -2978,6 +3144,7 @@ function gest(kind, big) {
 const HELP = [
   { id: 'start', t: 'Başlarken', d: 'İlk modelini 1 dakikada yap', g: 'tap', demo: 'push', s: ['Soldaki <b>+</b> düğmesinden <b>Kutu</b> ekle ya da <b>Dikdörtgen</b> aracıyla zemine çiz.', 'Çizdiğin şeklin <b>turuncu okunu</b> sürükleyerek yükselt, ✓ ile onayla.', 'Yüzeylere dokunup it/çek, kenarlara iki kez dokunup yuvarlat.', 'Bitince üstteki <b>indir</b> düğmesinden <b>STL</b> al, yazıcına gönder.'] },
   { id: 'nav', t: 'Ekranda gezinme', d: 'Döndür, kaydır, yakınlaştır', g: 'pinch', s: ['<b>Tek parmakla sürükle:</b> modeli döndürür. Parçanın üstünden başlarsan dokunduğun noktanın etrafında döner (mavi nokta), boşluktan başlarsan ekran ortasının etrafında.', '<b>İki parmakla sürükle:</b> kaydırır. <b>İki parmağı aç-kapa:</b> parmaklarının arasındaki noktaya doğru yakınlaştırır; küçük ayrıntıya doğrudan girebilirsin.', 'Çok yakına girince zeminde 1 mm, 0,1 mm ve 0,01 mm çizgileri belirir. Küpün altındaki <b>adım</b> düğmesi kilitleme adımını gösterir; <b>Oto</b> modunda yakınlaştıkça incelir.', 'Üstteki <b>küp</b> düğmesi: hepsini sığdır, üstten, önden bakış, şeffaf ve kesit görünüm.', 'Kalem kullanırken kalem çizer ve seçer, parmak sadece döndürür.', '<b>İki parmakla kısa dokun:</b> geri al. <b>Üç parmakla kısa dokun:</b> ileri al.'] },
+  { id: 'skcons', t: 'Ölçü ve kurallar', d: 'Çizime ölçü ver, kenarları hizala', g: 'tap', s: ['Çizime dokun → <b>Ölçü ve kurallar</b>. Her kenarın uzunluğu üstünde yazar.', 'Bir kenara (ya da ölçüsüne) dokun: <b>Yatay</b>, <b>Dikey</b> yap ya da uzunluğunu yazıp <b>Uzunluğu sabitle</b>.', 'İki kenara dokun: <b>Paralel</b>, <b>Dik</b>, <b>Eşit</b> ya da aradaki açıyı sabitle.', 'Bir ölçüyü değiştirince çizim kurallara uyarak kendini yeniden kurar. Çelişen kural eklenmez.', 'Dikdörtgen ölçülü dört çizgiye dönüşür; daire ve elipste ölçüleri doğrudan yazarsın.'] },
   { id: 'sketch', t: 'Çizim', d: 'Dikdörtgen, daire, çizgi', g: 'drag', s: ['Soldan <b>Dikdörtgen</b> ya da <b>Daire</b> seç, zemine veya bir yüzeye <b>sürükle</b>.', '<b>Çizgi</b> aracında nokta nokta dokun; ilk noktaya dönünce şekil kapanır. Yatay ve dikey çizgiler kendiliğinden düzelir.', 'Üst şeritten şekli değiştir: yuvarlak köşe, oval, altıgen…', 'Alttaki kutulara tam ölçü yazabilirsin.', 'Bir parçanın yüzeyine çizersen: dışarı çekince <b>ekler</b>, içeri itince <b>oyar</b>.'] },
   { id: 'push', t: 'İt / çek', d: 'Yüzeyleri uzat, içeri göm', g: 'up', demo: 'push', s: ['Bir yüzeye <b>bir kez dokun</b>, turuncu ok çıkar.', 'Oku <b>sürükle</b> ya da alttaki kutuya mesafe yaz.', '<b>✓</b> ile onayla. Eksi değer yüzeyi içeri iter.'] },
   { id: 'edge', t: 'Kenar yuvarlatma ve pah', d: 'Kenara iki kez dokun', g: 'dbl', demo: 'fillet', s: ['Kenara <b>iki kez dokun</b>, kenar maviye döner ve kenar menüsü açılır.', 'Başka kenarlara <b>tek dokunuşla</b> ekle. <b>Bağlı kenar</b> düğmesi birbirine bağlı kenarları tek seferde seçer.', '<b>Yuvarlat</b> ya da <b>Pah kır</b> seç, ölçüyü ver, <b>✓</b>.', 'Bir yüzeyin tüm kenarları için: yüzeye dokun → <b>Kenar yuvarlat</b>.'] },
@@ -3102,7 +3269,7 @@ function updateOverlay() {
   }
   if (label) { dim.hidden = false; dim.style.left = label.p.x - rect.left + 'px'; dim.style.top = label.p.y - rect.top + 'px'; dim.textContent = label.t; }
   else dim.hidden = true;
-  placeDims();
+  placeDims(); placeSkLab();
 }
 function nearHandle(x, y, thr) {
   const hs = handles(); rect = cv.getBoundingClientRect();
@@ -3429,7 +3596,7 @@ function renderPanel() {
   } else if (!edit && sel && sel.k === 'sketch') {
     top = T(esc(bodyName(sel.id)), bodyInfoTxt(sel.id)) + tile('cancel', 'x', 'Bırak');
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
-    bot = `<div class="qhead"><i class="sw" style="background:#3b82f6"></i><span>Çizim · katıya dönüştürmeden duruyor</span></div><div class="qgrid" style="grid-template-columns:repeat(3,1fr)">${q('skx-ext', 'ext', 'Yükselt', 'pri')}${q('skx-cut', 'cut', 'Oy (içeri)')}${q('del', 'del', 'Sil', 'del')}</div>`;
+    bot = `<div class="qhead"><i class="sw" style="background:#3b82f6"></i><span>Çizim · katıya dönüştürmeden duruyor</span></div><div class="qgrid" style="grid-template-columns:repeat(4,1fr)">${q('skx-ext', 'ext', 'Yükselt', 'pri')}${q('skx-cut', 'cut', 'Oy (içeri)')}${q('skc', 'measure', 'Ölçü ve kurallar')}${q('del', 'del', 'Sil', 'del')}</div>`;
   } else if (!edit && sel && (sel.k === 'face' || sel.k === 'body')) {
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
     const bI = boltInfo(cur().find(b => b.id === sel.id));
@@ -3463,6 +3630,8 @@ function renderPanel() {
     bot = rev
       ? `<div class="fields"><div class="wide"><label>Dönme ekseni</label><div class="seg"><button data-f="axis" data-v="L" class="${edit.axis !== 'R' ? 'on' : ''}">Sol kenar</button><button data-f="axis" data-v="R" class="${edit.axis === 'R' ? 'on' : ''}">Sağ kenar</button></div></div><div><label>Açı</label><span class="num"><input type="number" data-f="ang" value="${fmtIn(edit.ang || 360)}" step="15" inputmode="decimal"><i>°</i></span></div></div><p class="err" id="perr"></p><div class="row" style="justify-content:flex-end">${okb()}</div>`
       : `${dims ? `<div class="dims tight">${dims}</div>` : ''}${vbar('Yükseklik', edit.val, -100, 200, gridStep)}`;
+  } else if (edit.type === 'skcons') {
+    const SP = skPanel(edit); top = SP.top; bot = SP.bot;
   } else if (edit.type === 'move') {
     top = edit.p2p ? T('Noktadan noktaya', edit.p2p.src ? 'Gideceği noktaya dokun (köşe, orta, merkez yakalanır)' : 'Parçada tutacağın noktaya dokun') + tile('mv-p2p', 'x', 'Vazgeç')
       : T('Taşı', 'Okları sürükle, yaz ya da noktadan noktaya taşı') + tile('mv-p2p', 'pin', 'Noktadan noktaya', 'pri') + (groupOf(edit.id).length > 1 ? tile('mv-grp', 'chain', edit.grp !== false ? `Bağlılarla (${groupOf(edit.id).length})` : 'Tek başına', edit.grp !== false ? 'on' : '') : '');
@@ -3539,6 +3708,12 @@ function bindPanel() {
       outline(s); schedulePreview();
     });
   }
+  if (edit && edit.type === 'skcons') {
+    const E = edit, nm = el => parseFloat(String(el.value).replace(',', '.'));
+    const sl = $('#skLen'); if (sl) { sl.addEventListener('input', () => { const v = nm(sl); if (v > 0) { E.lenv = v; } }); sl.addEventListener('keydown', e => { if (e.key === 'Enter') act('skc-len'); }); sl.addEventListener('change', () => act('skc-len')); }
+    const sa = $('#skAng'); if (sa) { sa.addEventListener('input', () => { const v = nm(sa); if (isFinite(v)) E.angv = v; }); sa.addEventListener('change', () => act('skc-ang')); }
+    document.querySelectorAll('#panel [data-skf]').forEach(el => el.addEventListener('input', () => { const v = nm(el), f = el.dataset.skf; if (!isFinite(v)) return; if (['w', 'l', 'r'].includes(f) && !(v > 0)) return; if (f === 'sides') E.sk.sides = v >= 3 ? Math.min(64, Math.round(v)) : 0; else if (f === 'rr') E.sk.rr = Math.max(0, v); else E.sk[f] = v; skDraw(); }));
+  }
   for (let i = 0; i < 3; i++) { const el = $('#m' + i); if (el) el.addEventListener('input', () => { const v = num(el); setMoveV(i, isFinite(v) ? v : 0); }); }
   document.querySelectorAll('#panel [data-f], #ctx [data-f]').forEach(el => {
     const k = el.dataset.f;
@@ -3567,6 +3742,15 @@ function act(a) {
   if (a === 'ok') return applyEdit();
   if (a === 'cancel') return cancelEdit();
   { const E0 = edit;
+  if (a === 'skc') { const id = sel && sel.k === 'sketch' ? sel.id : null; if (id != null) skconsStart(id); return; }
+  if (E0 && E0.type === 'skcons') {
+    const S = E0.seg;
+    if (a === 'skc-h' || a === 'skc-v') { if (S.length) skAddCons({ t: a.slice(4), i: S[0] }); return; }
+    if (a === 'skc-par' || a === 'skc-perp' || a === 'skc-eq') { if (S.length === 2) skAddCons({ t: a.slice(4), i: S[0], j: S[1] }); return; }
+    if (a === 'skc-len') { if (S.length === 1 && E0.lenv > 0) skAddCons({ t: 'len', i: S[0], val: E0.lenv }); return; }
+    if (a === 'skc-ang') { if (S.length === 2 && isFinite(E0.angv)) { const sg = Math.sign(segAngle(E0.sk.pts, S[0], S[1])) || 1; skAddCons({ t: 'ang', i: S[0], j: S[1], val: sg * E0.angv }); } return; }
+    if (a.startsWith('skc-del-')) { E0.sk.cons.splice(+a.slice(8), 1); skSolve(E0); renderPanel(); skDraw(); return; }
+  }
   if (a === 'mv-grp' && E0 && E0.type === 'move') { E0.grp = E0.grp === false; renderPanel(); schedulePreview(); return; }
   if (a === 'joints') { commitPending(); if (playing) setPlay(false); setTool('select'); edit = { type: 'jlist' }; sel = null; rebuildHL(); renderPanel(); return; }
   if (a === 'jtool') { edit = null; setTool('joint'); return; }
@@ -4145,7 +4329,7 @@ window.addEventListener('keydown', e => {
   }
 });
 
-window.__cad = { group: id => groupOf(id), joints: () => liveJoints(), commitOp: op => commitOp(op), texStart: (id, p, n) => { const b = cur().find(b => b.id === id); const gi = findFaceGroup(meshInfo(b.shape), p, n); texStart(id, gi, p, n); return gi; }, bb: id => { const b = cur().find(b => b.id === id); return b && b.shape.boundingBox.bounds; }, gz: () => { const F = gzFrame(); return F && { C: F.C.toArray(), s: F.s, r: F.r, sg: F.sg }; }, dbgRod: (size, len, head) => { thrDbg = []; const t = performance.now(); const r = externalThreadRod(size, len, 0, 0, head); return { ms: Math.round(performance.now() - t), v: Math.round(R.measureVolume(r)), tries: thrDbg }; }, setEdit: o => { Object.assign(edit, o); renderPanel(); schedulePreview(); }, fit: () => fitView(), visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
+window.__cad = { selSk: id => { sel = { k: 'sketch', id }; rebuildHL(); renderPanel(); }, skpick: i => skPick(i), skc: id => skconsStart(id), skst: () => edit && edit.type === 'skcons' ? { k: edit.sk.k, ok: edit.ok, seg: edit.seg, pts: edit.sk.pts && edit.sk.pts.map(p => p.map(v => Math.round(v * 100) / 100)), cons: edit.sk.cons && edit.sk.cons.map(c => c.t + c.i + (c.j != null ? '-' + c.j : '') + (c.val != null ? '=' + c.val : '')) } : null, group: id => groupOf(id), joints: () => liveJoints(), commitOp: op => commitOp(op), texStart: (id, p, n) => { const b = cur().find(b => b.id === id); const gi = findFaceGroup(meshInfo(b.shape), p, n); texStart(id, gi, p, n); return gi; }, bb: id => { const b = cur().find(b => b.id === id); return b && b.shape.boundingBox.bounds; }, gz: () => { const F = gzFrame(); return F && { C: F.C.toArray(), s: F.s, r: F.r, sg: F.sg }; }, dbgRod: (size, len, head) => { thrDbg = []; const t = performance.now(); const r = externalThreadRod(size, len, 0, 0, head); return { ms: Math.round(performance.now() - t), v: Math.round(R.measureVolume(r)), tries: thrDbg }; }, setEdit: o => { Object.assign(edit, o); renderPanel(); schedulePreview(); }, fit: () => fitView(), visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
 renderPanel();
 loadEngine();
 }
