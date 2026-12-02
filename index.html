@@ -261,7 +261,8 @@ body:has(#player:not([hidden])) #panel{display:none}
 
 /* Taşı/Döndür tutamağı altındaki Kopyala düğmesi */
 #gzCopy{position:absolute;transform:translate(-50%,0);height:26px;padding:0 11px;border-radius:999px;background:#fff;color:#14181d;font-weight:800;font-size:12px;box-shadow:0 1px 6px rgba(0,0,0,.25);z-index:12;border:1.5px solid transparent}
-#gzCopy.on{background:var(--acc);color:#fff}
+#gzCopy.on,#gzGrp.on{background:var(--acc);color:#fff}
+#gzGrp{position:absolute;transform:translate(-50%,0);height:26px;padding:0 11px;border-radius:999px;background:#fff;color:#14181d;font-weight:800;font-size:12px;box-shadow:0 1px 6px rgba(0,0,0,.25);z-index:12;white-space:nowrap}
 .tools small{display:none}
 .tools button.del{color:var(--bad)}
 /* Geniş ekran: Shapr3D gibi yazılı sol menü + kısayollar */
@@ -290,6 +291,11 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
 .gcsum{margin:4px 0 0;font-size:13px;font-weight:800;padding:7px 10px;border-radius:10px}
 .gcsum.g-ok{background:rgba(48,164,108,.14);color:#1f7a4f}.gcsum.g-bad{background:rgba(229,72,77,.12);color:#b4282d}
 .gcb{flex-wrap:wrap}
+.jlist{display:flex;flex-direction:column;gap:6px;max-height:38vh;overflow:auto;margin-bottom:6px}
+.jrow{display:flex;align-items:center;gap:8px;font-size:12.5px;background:var(--soft);border-radius:10px;padding:6px 8px}
+.jrow>i{width:10px;height:10px;border-radius:50%;flex:none}
+.jrow>span{flex:1;min-width:0;line-height:1.3}.jrow small{display:block;color:var(--mute);font-size:11.5px}
+.jrow .btn{height:30px;padding:0 9px;font-size:12px}
 </style>
 </head>
 <body>
@@ -334,6 +340,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
     <button data-tool="tex"><svg viewBox="0 0 24 24"><path d="M7 4l3 1.7v3.6L7 11 4 9.3V5.7z"/><path d="M14 4l3 1.7v3.6L14 11l-3-1.7V5.7z"/><path d="M10.5 11l3 1.7v3.6l-3 1.7-3-1.7v-3.6z"/><path d="M17.5 11l3 1.7v3.6"/></svg>Desen</button>
     <button data-tool="bool"><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>Birleştir</button>
     <button data-tool="split"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M2 14h3M8 14h3M14 14h3M20 14h2" stroke-dasharray="0"/></svg>Ayır</button>
+    <button data-tool="joint"><svg viewBox="0 0 24 24"><circle cx="6.5" cy="12" r="3.5"/><circle cx="17.5" cy="12" r="3.5"/><path d="M10 12h4"/><circle cx="6.5" cy="12" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg>Bağla</button>
     <button data-tool="mate"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="10" height="8" rx="1"/><rect x="11" y="3" width="10" height="8" rx="1"/><path d="M16 11v4l-3 0"/><path d="M14.5 13.5L13 15l1.5 1.5"/></svg>Geçir</button>
     <button data-tool="measure"><svg viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>Ölç</button>
     <button data-tool="hole"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Delik</button>
@@ -366,6 +373,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
   <div id="dimsBox" hidden></div>
   <div id="dim" hidden></div>
   <button id="gzCopy" hidden aria-label="Kopyalayarak taşı / döndür">Kopyala</button>
+  <button id="gzGrp" hidden aria-label="Bağlı parçalarla birlikte taşı">Bağlılarla</button>
   <button id="isoChip" hidden>Yalnız seçili gösteriliyor · <b>Hepsini göster</b></button>
   <div id="toast" role="status"></div>
   <div id="pop" class="card" hidden></div>
@@ -382,7 +390,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.11</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 3.0</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -510,7 +518,8 @@ function refreshMats() {
   edgeMat.depthTest = sh; edgeMat.transparent = !sh; edgeMat.opacity = sh ? 1 : 0.85; edgeMat.clippingPlanes = section ? [clip] : []; edgeMat.needsUpdate = true; softEdgeMat.clippingPlanes = edgeMat.clippingPlanes; softEdgeMat.needsUpdate = true;
 }
 const KEYM = 'sogutcad.v1.meta';
-function saveMeta() { try { localStorage.setItem(KEYM, JSON.stringify(meta)); } catch (e) {} }
+var metaVer = 0;
+function saveMeta() { metaVer++; try { localStorage.setItem(KEYM, JSON.stringify(meta)); } catch (e) {} }
 try { meta = JSON.parse(localStorage.getItem(KEYM) || '{}') || {}; } catch (e) { meta = {}; }
 let isoIds = null;
 const isHidden = id => !!(meta[id] && meta[id].hidden) || !!(isoIds && !isoIds.has(id));
@@ -890,12 +899,13 @@ function pushState(list, op) {
   bumpId(op); noteOp(op); clearClash();
   showList(list); persist(); updUndo(); updPlay();
 }
+function gearNewName(z) { const used = Object.values(meta).map(m => (m && m.name) || ''); let k = 1; while (used.some(n => n.startsWith(`Dişli ${k} ·`))) k++; return `Dişli ${k} · ${z} diş`; }
 function noteOp(op) {
-  const inh = (src, dst) => { const g = meta[src] && meta[src].gear; if (!g) return; meta[dst] = Object.assign(meta[dst] || {}, { gear: Object.assign({}, g) }); if (!meta[dst].name) meta[dst].name = `Dişli ${g.z} diş`; };
+  const inh = (src, dst) => { const g = meta[src] && meta[src].gear; if (!g) return; meta[dst] = Object.assign(meta[dst] || {}, { gear: Object.assign({}, g) }); if (!meta[dst].name) meta[dst].name = gearNewName(g.z); };
   if ((op.t === 'copy' || (op.t === 'xform' && op.copy) || (op.t === 'mirror' && op.keep && !op.fuse)) && op.newId) { inh(op.id, op.newId); saveMeta(); }
   if (op.t === 'pattern' && !op.fuse) { for (let k = 0; k < op.n - 1; k++) inh(op.id, op.newId + k); saveMeta(); }
   if (op.t === 'many' && op.act === 'copy') { op.ids.forEach((id, k) => inh(id, op.newId + k)); saveMeta(); }
-  if (op.t === 'gear') { const m = meta[op.newId] = meta[op.newId] || {}; m.gear = { z: op.z, m: op.m }; if (!m.name) m.name = `Dişli ${op.z} diş`; saveMeta(); }
+  if (op.t === 'gear') { const m = meta[op.newId] = meta[op.newId] || {}; m.gear = { z: op.z, m: op.m }; if (!m.name) m.name = gearNewName(op.z); saveMeta(); }
   if (op.t === 'import' && op.name && !(meta[op.newId] && meta[op.newId].name)) { meta[op.newId] = Object.assign(meta[op.newId] || {}, { name: op.name.replace(/\.(step|stp)$/i, '') }); saveMeta(); }
 }
 function bumpId(op) { if (op.newId) nextId = Math.max(nextId, op.newId + (op.t === 'pattern' && !op.fuse ? op.n - 1 : op.t === 'many' && op.act === 'copy' ? op.ids.length : 1)); }
@@ -1098,6 +1108,16 @@ function rotFromTo(u, v) {
   return { a: Math.acos(d) * 180 / Math.PI, ax: [c[0] / l, c[1] / l, c[2] / l] };
 }
 const vadd = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+/* Bir gövdeyi ya da çizimi döndür + taşı (çizimin düzlemi de birlikte) */
+function xformItem(it, op) {
+  let s2 = it.shape.clone(); if (op.rot) s2 = s2.rotate(op.rot.a, op.rot.c, op.rot.ax); if (op.tr) s2 = s2.translate(op.tr);
+  if (!it.skd) { if (!okShape(s2)) throw new Error('boş sonuç'); return { id: it.id, shape: s2 }; }
+  const k = Object.assign({}, it.skd), q = new THREE.Quaternion();
+  if (op.rot) q.setFromAxisAngle(new THREE.Vector3(...op.rot.ax).normalize(), op.rot.a * Math.PI / 180);
+  const P = new THREE.Vector3(...k.o); if (op.rot) { const c = new THREE.Vector3(...op.rot.c); P.sub(c).applyQuaternion(q).add(c); } if (op.tr) P.add(new THREE.Vector3(...op.tr));
+  k.o = P.toArray(); if (op.rot) { k.n = new THREE.Vector3(...k.n).applyQuaternion(q).toArray(); k.xd = new THREE.Vector3(...k.xd).applyQuaternion(q).toArray(); }
+  return { id: it.id, shape: s2, skd: k };
+}
 function bbC(shape) { const b = shape.boundingBox.bounds; return { min: b[0], max: b[1], c: [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2] }; }
 function gearDrawing(m, z) {
   const rp = m * z / 2, ra = rp + m, rf = rp - 1.25 * m, rb = rp * Math.cos(20 * Math.PI / 180), r0 = Math.max(rb, rf);
@@ -1468,10 +1488,11 @@ function runOp(op, list) {
       L.push({ id: op.newId, shape: sol.translate(op.at) }); break;
     }
     case 'xform': {
+      if (op.ids && !op.copy) { for (const id of op.ids) { if (!L.some(b => b.id === id)) continue; const i = ix(id); L[i] = xformItem(L[i], op); } break; }
       const i = ix(op.id); let s2 = L[i].shape.clone();
       if (op.rot) s2 = s2.rotate(op.rot.a, op.rot.c, op.rot.ax);
       if (op.tr) s2 = s2.translate(op.tr);
-      if (op.copy) L.push({ id: op.newId, shape: s2 }); else set(i, s2); break;
+      if (op.copy) L.push({ id: op.newId, shape: s2 }); else if (L[i].skd) L[i] = xformItem(L[i], op); else set(i, s2); break;
     }
     case 'revolve': {
       if (op.fromSk != null) { const j = L.findIndex(b => b.id === op.fromSk); if (j >= 0) L.splice(j, 1); }
@@ -1565,11 +1586,11 @@ function makeOp(E) {
     case 'split': return { t: 'split', id: E.id, ax: E.ax, off: +E.off, newId: nextId };
     case 'mmove': return (+E.x || +E.y || +E.z) ? { t: 'many', act: 'move', ids: E.ids, v: [+E.x || 0, +E.y || 0, +E.z || 0] } : null;
     case 'texture': return (E.size > 0 && E.depth > 0 && E.geo) ? { t: 'texture', id: E.id, p: E.p, n: E.n, geo: E.geo, tip: E.tip, mode: E.mode, size: E.size, gap: Math.max(0, E.gap || 0), depth: E.depth, ang: E.ang || 0, margin: Math.max(0, E.margin || 0) } : null;
-    case 'move': return E.v.every(x => Math.abs(x) < 1e-9) ? null : { t: 'move', id: E.id, v: E.v.slice() };
+    case 'move': { if (E.v.every(x => Math.abs(x) < 1e-9)) return null; const G = E.grp !== false ? groupOf(E.id) : [E.id]; return G.length > 1 ? { t: 'xform', id: E.id, ids: G, tr: E.v.slice() } : { t: 'move', id: E.id, v: E.v.slice() }; }
     case 'gear': return (E.z >= 6 && E.m > 0 && E.th > 0) ? { t: 'gear', z: Math.round(E.z), m: E.m, th: E.th, bore: Math.max(0, E.bore || 0), at: E.at, newId: nextId } : null;
     case 'pattern': return E.n >= 2 ? { t: 'pattern', id: E.id, mode: E.mode, ax: E.ax, n: Math.min(200, Math.round(E.n)), d: E.d, ang: E.ang, fuse: !!E.fuse, newId: nextId } : null;
     case 'mirror': return { t: 'mirror', id: E.id, pl: E.pl, at: E.at, keep: !!E.keep, fuse: !!E.fuse, newId: nextId };
-    case 'rotate': return Math.abs(E.a) < 1e-9 ? null : { t: 'rotate', id: E.id, ax: E.ax, a: E.a };
+    case 'rotate': { if (Math.abs(E.a) < 1e-9) return null; const G = E.grp !== false ? groupOf(E.id) : [E.id]; if (G.length < 2) return { t: 'rotate', id: E.id, ax: E.ax, a: E.a }; const b = cur().find(x => x.id === E.id); return { t: 'xform', id: E.id, ids: G, rot: { a: E.a, c: bbC(b.shape).c, ax: AX[E.ax] } }; }
     case 'scale': return (E.f > 0 && Math.abs(E.f - 1) > 1e-9) ? { t: 'scale', id: E.id, f: E.f } : null;
     case 'hole': return { t: 'hole', id: E.id, p: E.p, n: E.n, size: E.size, dia: E.size === 'D' ? Math.max(0.1, +E.dia || 1) : undefined, kind: E.size === 'D' ? 'clear' : E.kind, depth: E.depth, thru: !!E.thru, clr: E.clr };
     case 'text': return (String(E.txt || '').trim() && E.size > 0 && E.depth > 0) ? { t: 'text', txt: String(E.txt).slice(0, 60), size: E.size, depth: E.depth, ang: E.ang || 0, mode: E.mode, o: E.o, n: E.n, xd: E.xd, cx: E.cx, cy: E.cy, target: E.target, newId: nextId } : null;
@@ -1598,6 +1619,7 @@ function schedulePreview() {
   else splitPlane.visible = false;
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); } return; }
   if (edit.type === 'photocal') return;
+  if (edit.type === 'joint' || edit.type === 'jlist') { renderPanel(); return; }
   if (edit.type === 'gearchk') { edit.sweep = null; const r = $('#gcRep'); if (r) r.innerHTML = gcHtml(edit); return; }
   if (edit.type === 'motion') { pvT0 = performance.now(); const sm = document.querySelector('#ctx .ttl span'); if (sm) sm.textContent = FORMS.motion.h(edit); req(); return; }
   if (edit.type === 'hole' && edit.fb && edit.hpl) { const P = toWorld(edit.hpl, edit.fb[0] + (+edit.ox || 0), edit.fb[2] + (+edit.oy || 0)); edit.p = [P.x, P.y, P.z]; holeMark(P); }
@@ -1643,6 +1665,8 @@ async function applyEdit() {
   if (!edit) return;
   if (edit.type === 'motion') { saveMotion(edit); return; }
   if (edit.type === 'gearchk') { edit = null; renderPanel(); return; }
+  if (edit.type === 'jlist') { edit = null; renderPanel(); return; }
+  if (edit.type === 'joint') { const E = edit; addJoint(E.a, E.b, E.jt, { c: E.c, ax: E.ax }); edit = E.back ? { type: 'jlist' } : null; if (!E.back) { setTool('select'); } renderPanel(); toast(`${JT[E.jt]} bağlantı kuruldu`); return; }
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); if (!savePhoto()) toast('Fotoğraf kalıcı kaydedilemedi (çok büyük)'); } edit = null; renderPanel(); return; }
   if (edit.type === 'photocal') {
     const E = edit, f = E.len / E.d0;
@@ -1797,6 +1821,7 @@ function tap(x, y, type) {
     const n = h.h.face.normal.clone().normalize(); commitPending(); pendingMate = { mode: 'face', a: h.b.id, p: [h.h.point.x, h.h.point.y, h.h.point.z], n: [n.x, n.y, n.z] }; edit = null; sel = null; showList(cur()); rebuildHL(); renderPanel(); return;
   }
   if (tool === 'screw') { screwTap(x, y, type); return; }
+  if (tool === 'joint') { jointTap(x, y); return; }
   if (tool === 'line') return;
   const now = performance.now(), dbl = lastTap && now - lastTap.t < 420 && Math.hypot(x - lastTap.x, y - lastTap.y) < (type === 'touch' ? 26 : 18);
   lastTap = { x, y, t: now };
@@ -2409,12 +2434,210 @@ function gearGeom(b) {
   return { z: g.z, m: g.m, c: B.c, z0: B.min[2], z1: B.max[2], ra, th: n ? Math.atan2(sy, sx) / g.z : 0, axisOk };
 }
 const wrapPI = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
-function gearPair(A, Bd) {
-  const a = gearGeom(A), b = gearGeom(Bd); if (!a || !b) return null;
+function gearPair(A, Bd) { return pairG(gearGeom(A), gearGeom(Bd)); }
+function pairG(a, b) {
+  if (!a || !b) return null;
   const dx = b.c[0] - a.c[0], dy = b.c[1] - a.c[1], dist = Math.hypot(dx, dy), al = Math.atan2(dy, dx), ideal = a.m * (a.z + b.z) / 2;
   const dz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
   const del = wrapPI(a.z * (a.th - al) + b.z * (b.th - al - Math.PI) - Math.PI);
   return { a, b, dist, al, ideal, bl: dist - ideal, dz, del, sameM: Math.abs(a.m - b.m) < 1e-6 };
+}
+
+/* =================== MONTAJ: bağlantılar (SolidWorks "mate" / Fusion "joint") ===================
+   Parçalar birbirine bağlanır; hareket bağlantılar üzerinden bütün sisteme yayılır, taşıyınca bağlılar birlikte gelir. */
+const JKEY = 'ascad.joints';
+let joints = []; try { joints = JSON.parse(localStorage.getItem(JKEY) || '[]') || []; } catch (e) { joints = []; }
+let jointVer = 0, pendingJoint = null, gzGroupOn = true;
+function saveJoints() { jointVer++; metaVer++; mplan = null; try { localStorage.setItem(JKEY, JSON.stringify(joints)); } catch (e) {} }
+const JT = { fix: 'Sabit', rev: 'Döner (mil-delik)', slide: 'Kayar (kızak)', gear: 'Dişli', screw: 'Vida' };
+const JDESC = { fix: 'İki parça tek parça gibi birlikte hareket eder (mile kamalı dişli, vidalanmış kapak gibi).', rev: 'Biri ötekinin içinde serbestçe döner (yatak, mil-delik, menteşe). Taşıyınca birlikte gelirler.', slide: 'Biri ötekinin üstünde kayar (kızak, ray). Taşıyınca birlikte gelirler.', gear: 'Dişliler oranlı ve ters yönde birbirini döndürür.', screw: 'Cıvata dönerken diş adımı kadar ilerler.' };
+const liveJoints = () => { const ids = new Set(cur().map(b => b.id)); return joints.filter(j => ids.has(j.a) && ids.has(j.b)); };
+const jointOf = (a, b) => liveJoints().find(j => (j.a === a && j.b === b) || (j.a === b && j.b === a));
+const CIRC = new WeakMap();
+function circlesOf(b) {
+  if (CIRC.has(b.shape)) return CIRC.get(b.shape);
+  const out = []; try { for (const e of meshInfo(b.shape).eds) { if (e.pts.length <= 6) continue; const ci = circleInfo(e); if (ci) out.push(ci); } } catch (x) {}
+  CIRC.set(b.shape, out); return out;
+}
+/* İki parça arasında hangi bağlantı olmalı? (dokunma, eş eksen, dişli kavraması) */
+function jointSuggest(A, B) {
+  if (!A || !B || isSk(A) || isSk(B)) return null;
+  const a = bbC(A.shape), b = bbC(B.shape), tol = 0.2;
+  for (let k = 0; k < 3; k++) if (a.max[k] < b.min[k] - tol || b.max[k] < a.min[k] - tol) return null;
+  if (isGearId(A.id) && isGearId(B.id)) { const P = gearPair(A, B); if (P && P.sameM && P.dz > 0.05 && P.dist < P.a.ra + P.b.ra) return { t: 'gear', why: 'dişliler birbirine değiyor' }; }
+  let best = null;
+  for (const p of circlesOf(A)) for (const q of circlesOf(B)) {
+    if (Math.abs(vdot(p.ax, q.ax)) < 0.999) continue;
+    const d = [q.c[0] - p.c[0], q.c[1] - p.c[1], q.c[2] - p.c[2]], t = vdot(d, p.ax), off = Math.hypot(d[0] - p.ax[0] * t, d[1] - p.ax[1] * t, d[2] - p.ax[2] * t);
+    if (off > 0.05) continue; const dr = Math.abs(p.r - q.r); if (dr > 1.2) continue;
+    if (!best || dr < best.dr) best = { dr, c: p.c, ax: p.ax, r: Math.min(p.r, q.r) };
+  }
+  if (best) {
+    const k = [0, 1, 2].reduce((m, i) => Math.abs(best.ax[i]) > Math.abs(best.ax[m]) ? i : m, 0), ov = Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]);
+    if (ov > 0.3) {
+      const bi = (x => { try { return boltInfo(x); } catch (e) { return null; } });
+      const ia = bi(A), ib = bi(B), bolt = (ia && ia.hasHead) ? A : (ib && ib.hasHead) ? B : null;
+      if (bolt) return { t: 'screw', c: best.c, ax: best.ax, why: 'cıvata delikte' };
+      return best.dr < 0.1 ? { t: 'fix', c: best.c, ax: best.ax, why: 'mil deliğe sıkı oturuyor' } : { t: 'rev', c: best.c, ax: best.ax, why: `mil delikte ${fmt(Math.round(best.dr * 200) / 100)} mm boşlukla dönebilir` };
+    }
+  }
+  let dist = 1; try { dist = R.measureDistanceBetween(A.shape, B.shape); } catch (e) { try { dist = R.measureVolume(A.shape.clone().intersect(B.shape.clone())) > 1e-4 ? 0 : 1; } catch (x) {} }
+  if (dist < 0.05) return { t: 'fix', why: 'birbirine değiyor' };
+  return null;
+}
+function addJoint(a, b, t, extra) { joints = joints.filter(j => !((j.a === a && j.b === b) || (j.a === b && j.b === a))); const j = Object.assign({ id: Date.now() % 1e9 + Math.floor(Math.random() * 1000), t, a, b }, extra || {}); joints.push(j); saveJoints(); return j; }
+async function autoJoints() {
+  const bs = solidsOf(visBodies()); if (bs.length < 2) { toast('Bağlantı için en az iki parça gerekli'); return 0; }
+  setBusy(true); await waitPaint(); let n = 0;
+  for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
+    if (jointOf(bs[i].id, bs[j].id)) continue;
+    let sg = null; try { sg = jointSuggest(bs[i], bs[j]); } catch (e) { console.warn('bağlantı', e); }
+    if (sg) { addJoint(bs[i].id, bs[j].id, sg.t, { c: sg.c, ax: sg.ax, auto: 1 }); n++; }
+    if ((i * bs.length + j) % 4 === 0) await waitPaint();
+  }
+  setBusy(false); return n;
+}
+/* Çizim hangi parçanın yüzeyinde duruyor? */
+function sketchHost(sk) {
+  if (!sk || !sk.skd) return null; const k = sk.skd, bb = bbC(sk.shape).c;
+  for (const b of solidsOf(cur())) {
+    const B = bbC(b.shape); if (bb[0] < B.min[0] - 0.05 || bb[0] > B.max[0] + 0.05 || bb[1] < B.min[1] - 0.05 || bb[1] > B.max[1] + 0.05 || bb[2] < B.min[2] - 0.05 || bb[2] > B.max[2] + 0.05) continue;
+    const mi = meshInfo(b.shape); for (const P of [bb, k.o]) if (findFaceGroup(mi, P, k.n) >= 0) return b.id;
+  }
+  return null;
+}
+/* Birlikte taşınacak grup: bağlantılarla bağlı parçalar + üstlerindeki çizimler */
+function rigidGroup(id) {
+  const L = liveJoints(), seen = new Set([id]), q = [id];
+  while (q.length) { const u = q.shift(); for (const j of L) { const o = j.a === u ? j.b : j.b === u ? j.a : null; if (o != null && !seen.has(o)) { seen.add(o); q.push(o); } } }
+  for (const s of cur()) if (isSk(s) && !seen.has(s.id)) { const h = sketchHost(s); if (h != null && seen.has(h)) seen.add(s.id); }
+  return [...seen];
+}
+let RGC = { k: '', v: null };
+function groupOf(id) { const k = id + '|' + hi + '|' + jointVer + '|' + (states[hi] ? 1 : 0); if (RGC.k === k && RGC.st === states[hi]) return RGC.v; const v = rigidGroup(id); RGC = { k, v, st: states[hi] }; return v; }
+/* ---- Hareket planı: sürücüden başlar, bağlantılar boyunca yayılır ---- */
+let mplan = null;
+function driverDesc(b, a) {
+  if (a.type === 'spin') {
+    const axKey = a.ax || 'z', I = axKey === 'part' ? partAxisOf(b) : null;
+    const d = I ? V3(I.ax).normalize() : V3(AX[axKey] || AX.z), c = I ? V3(I.Pb) : V3(bbC(b.shape).c);
+    return { k: 'rot', c, d, w: (a.rpm || 0) * 6, src: b.id };
+  }
+  return { k: 'mat', b, a, src: b.id };
+}
+function gearDesc(A, B, du) {
+  if (!du || du.k !== 'rot' || Math.abs(du.d.z) < 0.999) return null;
+  const ga = gearGeom(A), gb = gearGeom(B); if (!ga || !gb) return null;
+  const off = Math.hypot(ga.c[0] - du.c.x, ga.c[1] - du.c.y); if (off > 0.3) return null;
+  const wz = du.w * Math.sign(du.d.z);
+  return { k: 'rot', c: V3(gb.c), d: new THREE.Vector3(0, 0, 1), w: -wz * ga.z / gb.z, src: B.id };
+}
+function sameDesc(p, q) {
+  if (p === q) return true; if (p.k !== q.k) return false; if (p.k === 'mat') return p.b === q.b && p.a === q.a;
+  const s = p.d.dot(q.d); if (Math.abs(Math.abs(s) - 1) > 1e-4) return false;
+  if (Math.abs(p.w - q.w * Math.sign(s)) > 1e-4 * Math.max(1, Math.abs(p.w))) return false;
+  const dc = q.c.clone().sub(p.c); return dc.clone().sub(p.d.clone().multiplyScalar(dc.dot(p.d))).length() < 0.05;
+}
+function motionPlan() {
+  if (mplan && mplan.hi === hi && mplan.st === states[hi] && mplan.mv === metaVer && mplan.jv === jointVer) return mplan;
+  const bodies = cur().filter(b => !isSk(b) && !isHidden(b.id)), byId = new Map(bodies.map(b => [b.id, b])), adj = new Map(bodies.map(b => [b.id, []]));
+  const LJ = liveJoints();
+  for (const j of LJ) if (adj.has(j.a) && adj.has(j.b)) { adj.get(j.a).push({ j, o: j.b }); adj.get(j.b).push({ j, o: j.a }); }
+  for (const e of gearSystem().edges) if (e.mesh && adj.has(e.a) && adj.has(e.b) && !LJ.some(j => (j.a === e.a && j.b === e.b) || (j.a === e.b && j.b === e.a))) { const j = { t: 'gear', a: e.a, b: e.b, imp: 1 }; adj.get(e.a).push({ j, o: e.b }); adj.get(e.b).push({ j, o: e.a }); }
+  const D = new Map(), locks = [], q = [];
+  for (const b of bodies) { const a = animOf(b.id); if (!a || a.type === 'none') continue; if (a.type === 'spin' && a.link != null) continue; D.set(b.id, driverDesc(b, a)); q.push(b.id); }
+  while (q.length) {
+    const u = q.shift(), du = D.get(u);
+    for (const { j, o } of adj.get(u)) {
+      let dv = null;
+      if (j.t === 'fix') dv = du;
+      else if (j.t === 'gear') dv = gearDesc(byId.get(u), byId.get(o), du);
+      if (!dv) continue;
+      if (!D.has(o)) { D.set(o, dv); q.push(o); }
+      else if (!sameDesc(D.get(o), dv) && !locks.some(l => l.includes(u) && l.includes(o))) locks.push([u, o]);
+    }
+  }
+  if (locks.length) { /* kilitli düzen: gerçekte dönmez, o grubu hareketsiz bırak */
+    const L = new Set(locks.flat()), q2 = [...L];
+    while (q2.length) { const u = q2.shift(); for (const { j, o } of adj.get(u) || []) if ((j.t === 'fix' || j.t === 'gear') && !L.has(o)) { L.add(o); q2.push(o); } }
+    for (const id of L) D.delete(id);
+  }
+  mplan = { hi, st: states[hi], mv: metaVer, jv: jointVer, D, locks }; return mplan;
+}
+const _pm = new THREE.Matrix4(), _pm2 = new THREE.Matrix4(), _pm3 = new THREE.Matrix4();
+function applyDesc(d, t, M) {
+  if (d.k === 'rot') { _pm.makeTranslation(d.c.x, d.c.y, d.c.z); _pm2.makeRotationAxis(d.d, d.w * t * Math.PI / 180); _pm3.makeTranslation(-d.c.x, -d.c.y, -d.c.z); M.copy(_pm).multiply(_pm2).multiply(_pm3); return; }
+  const g = VIS.get(d.b.shape); if (!g) { M.identity(); return; }
+  const fake = { matrix: M, userData: g.userData }; poseOf(d.b, d.a, t, fake);
+}
+function planPeriod(d) { if (d.k === 'rot') return Math.abs(d.w) > 1e-9 ? 360 / Math.abs(d.w) : 0; return animPeriod(d.b, d.a); }
+/* Bağlantı işaretleri (montaj aracı ya da liste açıkken) */
+const jointMarks = new THREE.Group(); jointMarks.renderOrder = 23; scene.add(jointMarks);
+const JCOL = { fix: 0x3e7bfa, rev: 0x30a46c, slide: 0xf5a524, gear: 0xe5484d, screw: 0x8e4ec6 };
+function updJointMarks() {
+  for (const o of [...jointMarks.children]) { jointMarks.remove(o); o.geometry.dispose(); }
+  const show = tool === 'joint' || (edit && (edit.type === 'jlist' || edit.type === 'joint'));
+  if (!show) { req(); return; }
+  for (const j of liveJoints()) {
+    const A = cur().find(b => b.id === j.a), B = cur().find(b => b.id === j.b); if (!A || !B) continue;
+    const ca = bbC(A.shape).c, cb = bbC(B.shape).c, P = j.c ? j.c : [(ca[0] + cb[0]) / 2, (ca[1] + cb[1]) / 2, (ca[2] + cb[2]) / 2];
+    const lg = new THREE.BufferGeometry().setFromPoints([V3(ca), V3(P), V3(cb)]);
+    const ln = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: JCOL[j.t] || 0x888888, depthTest: false, transparent: true }));
+    ln.renderOrder = 23; jointMarks.add(ln);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.6, bbC(A.shape).max.map((v, i) => v - bbC(A.shape).min[i]).reduce((m, v) => Math.max(m, v), 0) * 0.04), 12, 8), new THREE.MeshBasicMaterial({ color: JCOL[j.t] || 0x888888, depthTest: false }));
+    s.position.copy(V3(P)); s.renderOrder = 24; jointMarks.add(s);
+  }
+  req();
+}
+function jointTap(x, y) {
+  const h = hitBodies(x, y);
+  if (!h || isSk(h.b)) { toast(pendingJoint ? 'Bağlanacak ikinci parçaya dokun' : 'Bağlanacak ilk parçaya dokun'); return; }
+  if (!pendingJoint) { commitPending(); pendingJoint = { a: h.b.id }; sel = { k: 'body', id: h.b.id }; rebuildHL(); renderPanel(); toast('Şimdi bağlanacak ikinci parçaya dokun'); return; }
+  if (h.b.id === pendingJoint.a) { toast('Başka bir parçaya dokun'); return; }
+  const A = cur().find(b => b.id === pendingJoint.a), B = h.b; pendingJoint = null;
+  let sg = null; try { sg = jointSuggest(A, B); } catch (e) {}
+  const ex = jointOf(A.id, B.id);
+  startBodyEdit({ type: 'joint', a: A.id, b: B.id, id: B.id, jt: ex ? ex.t : sg ? sg.t : 'fix', why: sg ? sg.why : 'parçalar birbirine değmiyor; yine de bağlanabilir', c: sg && sg.c, ax: sg && sg.ax });
+}
+
+/* ---- Dişli SİSTEMİ: sahnedeki tüm dişliler birlikte. Kim kiminle kavrıyor, kim hangi hızda döner, kilitlenen halka var mı ---- */
+let gsys = null;
+function gearSystem() {
+  if (gsys && gsys.hi === hi && gsys.st === states[hi] && gsys.mv === metaVer) return gsys;
+  const gs = cur().filter(b => !isSk(b) && !isHidden(b.id) && isGearId(b.id)), G = new Map();
+  for (const b of gs) { const g = gearGeom(b); if (g) G.set(b.id, g); }
+  const ids = [...G.keys()], edges = [], adj = new Map(ids.map(i => [i, []]));
+  for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+    const P = pairG(G.get(ids[i]), G.get(ids[j])); if (!P || P.dz <= 0.05) continue;
+    const reach = P.a.ra + P.b.ra; if (P.dist >= reach) continue;            /* birbirine değmiyor */
+    const e = { a: ids[i], b: ids[j], P, mesh: P.sameM && P.bl <= P.a.m * 0.6 && P.a.axisOk && P.b.axisOk };
+    edges.push(e); if (e.mesh) { adj.get(e.a).push(e); adj.get(e.b).push(e); }
+  }
+  const comps = [], seen = new Set();
+  for (const s0 of ids) {
+    if (seen.has(s0)) continue;
+    const r = new Map([[s0, 1]]), q = [s0], c = { ids: [], r, lock: null, driver: null, tree: [] }; seen.add(s0);
+    while (q.length) {
+      const u = q.shift(); c.ids.push(u);
+      for (const e of adj.get(u)) {
+        const v = e.a === u ? e.b : e.a, want = -r.get(u) * G.get(u).z / G.get(v).z;
+        if (!r.has(v)) { r.set(v, want); seen.add(v); q.push(v); c.tree.push([u, v]); }
+        else if (Math.abs(r.get(v) - want) > 1e-6 * Math.abs(want)) c.lock = c.lock || [u, v];
+      }
+    }
+    for (const id of c.ids) { const a = animOf(id); if (a && a.type === 'spin' && a.link == null && (a.rpm || 0) !== 0) { c.driver = id; break; } }
+    if (!c.driver) for (const id of c.ids) { const a = animOf(id); if (a && a.type === 'spin' && a.link != null && !c.ids.includes(a.link)) continue; if (a && a.type === 'spin') { c.driver = id; break; } }
+    comps.push(c);
+  }
+  const of = new Map(); comps.forEach(c => c.ids.forEach(i => of.set(i, c)));
+  gsys = { hi, st: states[hi], mv: metaVer, G, edges, comps, of }; return gsys;
+}
+/* Sistemin sürdüğü dişlinin hızı (derece/sn). Kilitli halka dönmez. null: sistem karışmıyor */
+function sysRate(id) {
+  const S = gearSystem(), c = S.of.get(id); if (!c || c.ids.length < 2 || c.driver == null) return null;
+  if (c.lock) return 0;
+  const d = animOf(c.driver), base = (d.link != null && isGearId(d.link) && !c.ids.includes(d.link)) ? 0 : (d.rpm || 0) * 6;
+  return base * c.r.get(id) / c.r.get(c.driver);
 }
 /* En yakın, kavrama mesafesindeki dişli */
 function meshPartner(id) {
@@ -2446,47 +2669,64 @@ async function gearPlace(E, Aid, Bid, clr = 0) {
   const op = { t: 'xform', id: Bd.id, lbl: 'gear', rot: Math.abs(rho) > 1e-6 ? { a: rho, c: P.b.c, ax: [0, 0, 1] } : null, tr: [nc[0] - P.b.c[0], nc[1] - P.b.c[1], tz] };
   const ok = await commitOp(op); if (ok && E) E.shape = null; return ok;
 }
+function gName(id) { return bodyName(id); }
+function edgeTxt(e, clr) {
+  const P = e.P, n = `${esc(gName(e.a))} ↔ ${esc(gName(e.b))}: `, r2 = v => fmt(Math.round(v * 100) / 100);
+  if (!P.sameM) return [0, n + `modüller farklı (${fmt(P.a.m)} / ${fmt(P.b.m)}), birlikte çalışmaz`];
+  if (!P.a.axisOk || !P.b.axisOk) return [0, n + 'biri yatık, ikisi de düz olmalı'];
+  if (P.bl < -0.02) return [0, n + `${r2(-P.bl)} mm fazla yakın, dişler birbirine giriyor`];
+  if (P.bl > P.a.m * 0.6) return [0, n + `${r2(P.bl)} mm fazla uzak, kavramıyor`];
+  if (Math.abs(P.del) / Math.PI > 0.12) return [0, n + 'diş diş üstüne geliyor, hizalanmalı'];
+  if (P.bl < clr - 0.05) return [2, n + `doğru ama boşluk az (${r2(P.bl)} mm), baskıda sıkı gelebilir`];
+  return [1, n + `doğru · boşluk ${r2(P.bl)} mm`];
+}
 function gcHtml(E) {
-  const A = cur().find(b => b.id === E.id), Bd = cur().find(b => b.id === +E.other);
-  if (!A || !Bd) return '<p class="gcl g-bad">İkinci dişliyi seç</p>';
-  const P = gearPair(A, Bd); if (!P) return '';
-  const ok = (c, t) => `<p class="gcl ${c ? 'g-ok' : 'g-bad'}"><i>${c ? '✓' : '✕'}</i>${t}</p>`, warn = t => `<p class="gcl g-warn"><i>!</i>${t}</p>`;
-  const clr = +E.clr || 0, out = [];
-  out.push(ok(P.sameM, P.sameM ? `Modül aynı · ${fmt(P.a.m)}` : `Modüller farklı (${fmt(P.a.m)} ve ${fmt(P.b.m)}): bu dişliler birlikte çalışmaz`));
-  out.push(`<p class="gcl g-info"><i>⚙</i>${P.a.z} diş ↔ ${P.b.z} diş · oran ${fmt(Math.round(P.b.z / P.a.z * 100) / 100)} · ters yönde döner</p>`);
-  if (!P.a.axisOk || !P.b.axisOk) out.push(ok(false, 'Dişlilerden biri yatık: ikisi de düz (Z ekseninde) olmalı'));
-  out.push(ok(P.dz > 0.05, P.dz > 0.05 ? `Aynı yükseklikte · ${fmt(Math.round(P.dz * 100) / 100)} mm temas` : 'Farklı yükseklikte: dişler birbirine değmiyor'));
-  const bl = P.bl, tol = 0.02;
-  out.push(bl < -tol ? ok(false, `Merkezler ${fmt(Math.round(-bl * 100) / 100)} mm fazla yakın: dişler birbirine giriyor`)
-    : bl > P.a.m * 0.6 ? ok(false, `Merkezler ${fmt(Math.round(bl * 100) / 100)} mm fazla uzak: dişler kavramıyor`)
-    : bl < clr - 0.05 ? warn(`Mesafe doğru ama baskı boşluğu az (${fmt(Math.round(bl * 100) / 100)} mm). Baskıda sıkı gelebilir`)
-    : ok(true, `Merkez mesafesi ${fmt(Math.round(P.dist * 100) / 100)} mm (olması gereken ${fmt(P.ideal)} + ${fmt(Math.round(bl * 100) / 100)} boşluk)`));
-  const ph = Math.abs(P.del) / Math.PI;
-  if (bl > -P.a.m && bl < P.a.m) out.push(ph < 0.12 ? ok(true, 'Dişler karşılıklı oturuyor') : ok(false, 'Diş diş üstüne geliyor: hizalanmalı'));
-  if (E.sweep) out.push(E.sweep.bad ? ok(false, `Dönerken ${E.sweep.bad}/${E.sweep.n} konumda takılıyor`) : ok(true, `Dönerken ${E.sweep.n} konumda denendi, hiç takılmıyor`));
-  const allOk = P.sameM && P.dz > 0.05 && bl >= -tol && bl <= P.a.m * 0.6 && ph < 0.12 && (!E.sweep || !E.sweep.bad);
-  out.push(`<p class="gcsum ${allOk ? 'g-ok' : 'g-bad'}">${allOk ? 'Bu dişliler birlikte çalışır' : '<b>Doğru yere koy ve hizala</b> ile düzelt'}</p>`);
+  const S = gearSystem(), c = S.of.get(E.id), clr = +E.clr || 0;
+  const L = (k, t) => `<p class="gcl ${k === 1 ? 'g-ok' : k === 2 ? 'g-warn' : k === 3 ? 'g-info' : 'g-bad'}"><i>${k === 1 ? '✓' : k === 2 ? '!' : k === 3 ? '⚙' : '✕'}</i>${t}</p>`;
+  const ids = c ? c.ids : [E.id], es = S.edges.filter(e => ids.includes(e.a) || ids.includes(e.b)), out = [];
+  if (ids.length < 2 && !es.length) return L(0, 'Bu dişliye değen başka dişli yok. Bir dişliyi yanına getir ya da Hareket → Bu dişliyle çalışsın ile bağla');
+  out.push(L(3, `${ids.length} dişli birbirine bağlı`));
+  let bad = 0;
+  if (c && c.lock) { bad++; out.push(L(0, `<b>Kilitlenir:</b> ${esc(gName(c.lock[0]))} ve ${esc(gName(c.lock[1]))} hem birbirine hem de aynı dişliye değiyor. Üç dişli halka olunca hiçbiri dönemez (gerçekte de). Birini ötekilerden uzaklaştır.`)); }
+  for (const e of es) { const [k, t] = edgeTxt(e, clr); if (!k) bad++; out.push(L(k, t)); }
+  if (c && !c.lock && ids.length > 1) {
+    const r0 = c.r.get(E.id);
+    out.push(L(3, ids.filter(i => i !== E.id).map(i => { const q = c.r.get(i) / r0; return `${esc(gName(i))}: ${fmt(Math.round(Math.abs(q) * 100) / 100)}× hız, ${q < 0 ? 'ters' : 'aynı'} yön`; }).join(' · ')));
+  }
+  if (E.sweep) { if (E.sweep.bad) bad++; out.push(E.sweep.lock ? L(0, 'Kilitli olduğu için döndürülemedi') : E.sweep.bad ? L(0, `Dönerken ${E.sweep.bad}/${E.sweep.n} konumda takılıyor`) : L(1, `Hepsi birlikte ${E.sweep.n} konumda döndürüldü, hiç takılmıyor`)); }
+  out.push(`<p class="gcsum ${bad ? 'g-bad' : 'g-ok'}">${bad ? (c && c.lock ? 'Bu düzen dönmez: halkayı boz' : '<b>Hepsini doğru yere koy ve hizala</b> ile düzelt') : 'Bu dişliler birlikte çalışır'}</p>`);
   return out.join('');
 }
+async function gearPlaceAll(E) {
+  const S0 = gearSystem(), c = S0.of.get(E.id); if (!c || c.ids.length < 2) { toast('Bağlı başka dişli yok'); return; }
+  const adj = new Map(c.ids.map(i => [i, []]));
+  for (const e of S0.edges) if (e.P.sameM && adj.has(e.a) && adj.has(e.b)) { adj.get(e.a).push(e.b); adj.get(e.b).push(e.a); }
+  const order = [], seen = new Set([E.id]), q = [E.id];
+  while (q.length) { const u = q.shift(); for (const v of adj.get(u)) if (!seen.has(v)) { seen.add(v); order.push([u, v]); q.push(v); } }
+  let n = 0; for (const [u, v] of order) if (await gearPlace(null, u, v, +E.clr || 0)) n++;
+  return n;
+}
 async function gearSweep(E) {
-  const A = cur().find(b => b.id === E.id), Bd = cur().find(b => b.id === +E.other); if (!A || !Bd) return;
-  const P = gearPair(A, Bd); if (!P || !P.sameM) { toast('Önce modülleri eşitle'); return; }
+  const S = gearSystem(), c = S.of.get(E.id); if (!c || c.ids.length < 2) { toast('Bağlı başka dişli yok'); return; }
+  if (c.lock) { E.sweep = { lock: 1, n: 0, bad: 1 }; const r = $('#gcRep'); if (r) r.innerHTML = gcHtml(E); return; }
   setBusy(true); await waitPaint();
-  const N = 10, step = 360 / P.a.z / N; let bad = 0, vmax = 0;
+  const N = 10, gE = S.G.get(E.id), step = 360 / gE.z / N, r0 = c.r.get(E.id), es = S.edges.filter(e => e.mesh && c.ids.includes(e.a) && c.ids.includes(e.b));
+  const body = id => cur().find(b => b.id === id); let bad = 0;
   for (let k = 0; k < N; k++) {
-    try {
-      const a = A.shape.clone().rotate(step * k, P.a.c, [0, 0, 1]), b = Bd.shape.clone().rotate(-step * k * P.a.z / P.b.z, P.b.c, [0, 0, 1]);
-      const v = R.measureVolume(a.intersect(b)); if (v > 0.03) { bad++; vmax = Math.max(vmax, v); } /* 0,03 mm³ altı çizim yuvarlamasıdır, baskıda fark edilmez */
-    } catch (e) { console.warn('dişli tarama', e); }
-    await waitPaint();
+    const rot = new Map(c.ids.map(i => [i, body(i).shape.clone().rotate(step * k * c.r.get(i) / r0, S.G.get(i).c, [0, 0, 1])]));
+    let hit = false;
+    for (const e of es) { try { if (R.measureVolume(rot.get(e.a).clone().intersect(rot.get(e.b).clone())) > 0.03) hit = true; } catch (x) { console.warn('dişli tarama', x); } }
+    if (hit) bad++; await waitPaint();
   }
-  setBusy(false); E.sweep = { n: N, bad, vmax };
+  setBusy(false); E.sweep = { n: N, bad };
   const r = $('#gcRep'); if (r && edit === E) r.innerHTML = gcHtml(E);
-  toast(bad ? 'Dönerken takılıyor · Doğru yere koy ve hizala ile düzelt' : 'Dönerken takılmıyor ✓', 2400);
+  toast(bad ? 'Dönerken takılıyor' : 'Dönerken takılmıyor ✓', 2200);
 }
 /* Animasyon: dön, vida (dönerken diş adımı kadar ilerler), ileri-geri · oynatıcı çubuğu */
 let playing = false, playT0 = 0, pT = 0, pLast = 0, pSpeed = 1, pPaused = false, pvT0 = 0, animWas = false, scrubbing = false;
 const animOf = id => meta[id] && meta[id].anim;
+const SYSA = { type: 'spin', ax: 'z', rpm: 0, sys: 1 };
+const effAnim = id => { const a = animOf(id); if (isGearId(id)) { const sr = sysRate(id); if (sr != null) return a && a.type === 'spin' ? a : SYSA; } return a; };
 const AXC = new WeakMap();
 function partAxisOf(b) { if (!b || isSk(b)) return null; if (!AXC.has(b.shape)) { let i = null; try { i = boltInfo(b); } catch (e) {} AXC.set(b.shape, i); } return AXC.get(b.shape); }
 function boltOpOf(id) { for (let i = Math.min(hi, states.length - 1); i >= 0; i--) { const op = states[i] && states[i].op; if (op && op.t === 'bolt' && op.newId === id) return op; } return null; }
@@ -2500,7 +2740,7 @@ function updPlay() { const any = cur().some(b => animOf(b.id) && !isHidden(b.id)
 function setPlay(on) {
   playing = on; playT0 = performance.now(); pLast = playT0; pT = 0; pPaused = false;
   const b = $('#bPlay'); b.classList.toggle('on', on); b.textContent = on ? '■ Durdur' : '▶ Oynat';
-  if (on) { commitPending(); clearSel(); }
+  if (on) { commitPending(); clearSel(); mplan = null; const PL = motionPlan(); if (PL.locks.length) setTimeout(() => toast(`${PL.locks.length} yerde kilitlenme: ${esc(bodyName(PL.locks[0][0]))} ↔ ${esc(bodyName(PL.locks[0][1]))} aynı anda iki farklı şekilde dönmeye zorlanıyor (ör. üç dişli halkası). Biri ayrılmalı.`, 4200), 400); }
   else resetAnim();
   $('#player').hidden = !on; if (on) updPlayer();
   updPlay(); req();
@@ -2508,6 +2748,7 @@ function setPlay(on) {
 function resetAnim() { for (const [, g] of VIS) { g.matrixAutoUpdate = true; g.matrix.identity(); g.position.set(0, 0, 0); g.updateMatrix(); g.matrixWorldNeedsUpdate = true; } animWas = false; }
 $('#bPlay').addEventListener('click', () => setPlay(!playing));
 function spinRate(id, depth = 0) { /* derece/saniye */
+  if (depth === 0) { const sr = sysRate(id); if (sr != null) return sr; }
   const a = animOf(id); if (!a || a.type !== 'spin' || depth > 6) return 0;
   if (a.link != null && isGearId(id) && isGearId(a.link)) return -spinRate(a.link, depth + 1) * gearOf(a.link).z / gearOf(id).z;
   return (a.rpm || 0) * 6;
@@ -2520,19 +2761,19 @@ function screwS(P, t) {
   if (P.per === 2 * P.T1 + 1.2) { if (u < 0.3) return 0; if (u < 0.3 + T1) return (u - 0.3) / T1; if (u < 0.9 + T1) return 1; if (u < 0.9 + 2 * T1) return 1 - (u - 0.9 - T1) / T1; return 0; }
   if (u < 0.4) return 0; return Math.min(1, (u - 0.4) / T1);
 }
-function animPeriod(b, a) { if (!a) return 0; if (a.type === 'screw') return screwPlan(a).per; if (a.type === 'slide') return Math.max(0.2, a.per || 2); if (a.type === 'spin') { const r = Math.abs(a === animOf(b.id) ? spinRate(b.id) : (a.rpm || 0) * 6); return r > 0 ? 360 / r : 0; } return 0; }
-function cycleLen() { let L = 0; for (const b of cur()) if (!isHidden(b.id)) L = Math.max(L, animPeriod(b, animOf(b.id))); return Math.max(2, L || 4); }
+function animPeriod(b, a) { if (!a) return 0; if (a.type === 'screw') return screwPlan(a).per; if (a.type === 'slide') return Math.max(0.2, a.per || 2); if (a.type === 'spin') { const r = Math.abs(a === animOf(b.id) || a === SYSA ? spinRate(b.id) : (a.rpm || 0) * 6); return r > 0 ? 360 / r : 0; } return 0; }
+function cycleLen() { let L = 0; const PL = motionPlan(); for (const d of PL.D.values()) L = Math.max(L, planPeriod(d)); return Math.max(2, L || 4); }
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _v1 = new THREE.Vector3();
 function poseOf(b, a, t, g) {
   const M = g.matrix; M.identity(); if (!a || a.type === 'none') return;
   const bb = g.userData.mesh.geometry.boundingBox, c = bb.getCenter(new THREE.Vector3());
-  const axKey = a.type === 'spin' && a === animOf(b.id) ? spinAxis(b.id) : (a.ax || 'z');
+  const axKey = a === SYSA || (isGearId(b.id) && sysRate(b.id) != null) ? 'z' : a.type === 'spin' && a === animOf(b.id) ? spinAxis(b.id) : (a.ax || 'z');
   const I = axKey === 'part' ? partAxisOf(b) : null;
   const d = I ? new THREE.Vector3(...I.ax).normalize() : new THREE.Vector3(...(AX[axKey] || AX.z));
   const pc = I ? new THREE.Vector3(...I.Pb) : c;
   if (a.type === 'spin') {
-    let ang = (a === animOf(b.id) ? spinRate(b.id) : (a.rpm || 0) * 6) * t * Math.PI / 180;
-    if (a.half && isGearId(b.id)) ang += Math.PI / gearOf(b.id).z;
+    let ang = (a === animOf(b.id) || a === SYSA ? spinRate(b.id) : (a.rpm || 0) * 6) * t * Math.PI / 180;
+    if (a.half && isGearId(b.id) && sysRate(b.id) == null) ang += Math.PI / gearOf(b.id).z;
     _m1.makeTranslation(pc.x, pc.y, pc.z); _m2.makeRotationAxis(d, ang); _m3.makeTranslation(-pc.x, -pc.y, -pc.z); M.copy(_m1).multiply(_m2).multiply(_m3);
   } else if (a.type === 'screw') {
     const P = screwPlan(a), s = screwS(P, t), sg = a.dir === 'in' ? 1 : -1, ang = sg * 2 * Math.PI * P.revs * s, off = sg * P.tr * s;
@@ -2546,13 +2787,13 @@ function poseOf(b, a, t, g) {
 const motionEdit = () => edit && edit.type === 'motion' && edit.mt !== 'none' ? edit : null;
 function editAnim(E) { return { type: E.mt, ax: E.ax, rpm: +E.rpm || 0, dist: +E.dist || 0, per: Math.max(0.2, +E.per || 2), pitch: +E.pitch || 1, tr: +E.tr || 0, dir: E.dir, back: E.back !== false, half: !!E.half, link: null }; }
 function animate(now) {
-  const ME = motionEdit();
+  const ME = motionEdit(), PL = playing ? motionPlan() : null;
   if (playing) { if (!pPaused && !scrubbing) pT += (now - pLast) / 1000 * pSpeed; pLast = now; const L = cycleLen(); if (pT > L * 1000) pT %= L; updPlayer(); }
   for (const b of cur()) {
     const g = VIS.get(b.shape); if (!g) continue;
     g.matrixAutoUpdate = false;
     if (ME && ME.id === b.id) poseOf(b, editAnim(ME), (now - pvT0) / 1000, g);
-    else if (playing) poseOf(b, animOf(b.id), pT, g);
+    else if (playing) { const d = PL && PL.D.get(b.id); if (d) applyDesc(d, pT, g.matrix); else g.matrix.identity(); }
     else g.matrix.identity();
     g.matrixWorldNeedsUpdate = true;
   }
@@ -2616,7 +2857,7 @@ function opName(op) {
     case 'scale': return `Ölçekle ×${fmt(op.f)} · ${B(op.id)}`;
     case 'shell': return `Kabuk ${fmt(op.th)} mm · ${B(op.id)}`;
     case 'hole': return `Delik ${H} · ${B(op.id)}`;
-    case 'xform': return op.lbl === 'gear' ? `Dişliyi yerleştir · ${B(op.id)}` : op.lbl === 'gz' ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)}` : op.lbl === 'copy' ? `Kopyala ${op.rot ? '+ döndür' : '+ taşı'} · ${B(op.id)}` : `Oturt · ${B(op.id)}`;
+    case 'xform': return op.ids && op.ids.length > 1 ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)} + ${op.ids.length - 1} bağlı` : op.lbl === 'gear' ? `Dişliyi yerleştir · ${B(op.id)}` : op.lbl === 'gz' ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)}` : op.lbl === 'copy' ? `Kopyala ${op.rot ? '+ döndür' : '+ taşı'} · ${B(op.id)}` : `Oturt · ${B(op.id)}`;
     case 'text': return `Yazı "${op.txt}" · ${op.mode === 'eng' ? 'kazındı' : 'kabartıldı'}`;
     case 'pipe': return `Boru Ø${fmt(op.d)}${op.di > 0 ? '/' + fmt(op.di) : ''} mm`;
     case 'loft': return `Geçiş ${fmt(op.bs)} → ${fmt(op.ts)} mm`;
@@ -2744,6 +2985,7 @@ const HELP = [
   { id: 'hole', t: 'Delik ve vida dişi', d: 'M2–M10, gerçek diş', g: 'tap', demo: 'hole', s: ['Soldan <b>Delik</b> aracını seç ya da bir yüzeye dokunup <b>Delik aç</b>.', 'Vida boyunu (M3, M6…) ve tipini seç: <b>Vida dişli</b> gerçek diş açar; Geçiş, Gömme, Havşa, Kılavuz, Insert.', 'Baskıda vida sıkı gelirse <b>Diş boşluğu</b>nu artır.', 'M2–M3 dişler normal yazıcıda zor çıkar; bu boylarda Insert ya da Kılavuz daha iyi.'] },
   { id: 'bolt', t: 'Cıvata, somun, dişli', d: 'Hazır makine parçaları', g: 'tap', s: ['<b>+</b> düğmesinden <b>Cıvata</b>: cıvata, somun ya da saplama; boy ve boyut seç.', '<b>Dişli</b>: diş sayısı ve modül ver. İki dişliyi <b>Hareket</b> menüsünde birbirine bağlayabilirsin.'] },
   { id: 'mate', t: 'Parçaları birleştirme', d: 'Yüzeye oturt, eş merkezli', g: 'tap', s: ['<b>Yüzeye oturt:</b> parçanın yüzeyine dokun → Yüzeye oturt → diğer parçanın yüzeyine dokun.', '<b>Eş merkezli:</b> milin yuvarlak kenarına iki kez dokun → Eş merkez → deliğin kenarına dokun.', 'Sonra gerekirse <b>Taşı</b> ile içeri kaydır.'] },
+  { id: 'joint', t: 'Montaj ve bağlantılar', d: 'Parçalar bir bütün gibi çalışır', g: 'tap', s: ['<b>Montaj → Bağlantıları kendiliğinden bul:</b> dokunan, iç içe geçen (mil-delik, cıvata-delik) ve kavrayan (dişli) parçaları bulup bağlar.', '<b>Bağla</b> aracı: iki parçaya sırayla dokun, bağlantı türünü seç: <b>Sabit</b> (birlikte hareket), <b>Döner</b> (mil-delik, serbest döner), <b>Kayar</b>, <b>Dişli</b>, <b>Vida</b>.', 'Bir parçaya <b>Hareket</b> verince bağlı olanlar da hareket eder: mile sabit dişli milde döner, kavrayan dişli oranlı ve ters döner.', 'Taşı ve döndür bağlı parçaları ve üstlerindeki çizimleri birlikte götürür. Tutamağın altındaki <b>Bağlılarla</b> düğmesine basarsan yalnız o parça gider.', 'Bir parça aynı anda iki farklı şekilde dönmeye zorlanırsa (üç dişli halkası gibi) oynatırken uyarı çıkar.'] },
   { id: 'motion', t: 'Hareket ve animasyon', d: 'Mekanizmayı çalıştır', g: 'tap', s: ['Parçaya iki kez dokun → <b>Hareket</b>: Dön, <b>Vida</b> ya da İleri-geri. Form açıkken parça önizlemede oynar.', '<b>Vida:</b> cıvata kendi ekseninde dönerken her turda diş adımı kadar ilerler. <b>Sök</b> dışarı çıkarır, <b>Tak</b> içeri sokar; cıvatalarda adım kendiliğinden gelir.', '<b>Dişli kontrolü:</b> dişliye iki kez dokun → <b>Dişli kontrolü</b>. Modül, yükseklik, merkez mesafesi ve diş hizası kontrol edilir. <b>Doğru yere koy ve hizala</b> dişliyi baskı boşluğuyla doğru yere koyar, <b>Dönerek kontrol et</b> dişlileri döndürüp takılma arar, <b>Birlikte çalıştır</b> ikisini doğru oranda döndürür.', 'Dişlileri <b>Bu dişliyle çalışsın</b> ile bağla; kavrama mesafesindeki dişli kendiliğinden seçilir.', '✓ ile kaydedince oynatılır. Alttaki çubukta duraklat, zaman çizelgesini sürükle, hızı 0,25×–2× arası seç.'] },
   { id: 'measure', t: 'Ölçüm, kesit, çakışma', d: 'Kontrol araçları', g: 'tap', s: ['<b>Ölç</b> aracı: iki noktaya dokun. Köşeleri yakalar, yuvarlak kenarın çapını söyler.', 'Küp düğmesi → <b>Kesit görünümü</b>: parçayı ortadan keserek içini gör.', 'Menü → <b>Çakışma kontrolü</b>: iç içe giren parçaları kırmızı gösterir.'] },
   { id: 'history', t: 'Geçmiş ve proje', d: 'Eski ölçüyü değiştir', g: 'tap', s: ['Menü → <b>Geçmiş</b>: yaptığın tüm adımlar. Birine dokun, ölçüsünü değiştir; sonrası kendiliğinden güncellenir.', 'Menü → <b>Projeyi dosyaya kaydet / aç</b>: tasarımını sakla ve paylaş.', 'Proje cihazda kendiliğinden saklanır; geri al / ileri al üst çubukta.'] },
@@ -2905,13 +3147,14 @@ function gzFrame() {
   const C = gzd ? gzd.C.clone() : g.userData.mesh.geometry.boundingBox.getCenter(new THREE.Vector3());
   const s = wppAt(camera.position.distanceTo(C)) * (wideUI() ? 96 : 84), d = camera.position.clone().sub(C);
   const sg = gzd ? gzd.sg : [d.x >= 0 ? 1 : -1, d.y >= 0 ? 1 : -1, d.z >= 0 ? 1 : -1];
-  return { b, g, C, s, r: s * 0.64, sg };
+  const ids = gzd ? gzd.ids : (gzGroupOn && !gzCopy ? groupOf(b.id) : [b.id]);
+  return { b, g, C, s, r: s * 0.64, sg, ids };
 }
 const gzAxD = (F, i) => EAX[i].clone().multiplyScalar(F.sg[i]);
 function gzArcPt(F, i, t, C) { const j = (i + 1) % 3, k = (i + 2) % 3; return (C || F.C).clone().addScaledVector(EAX[j], F.r * Math.cos(t) * F.sg[j]).addScaledVector(EAX[k], F.r * Math.sin(t) * F.sg[k]); }
 function updGizmo() {
   const F = gzFrame(), chip = $('#gzCopy');
-  if (!F) { if (gzDot.visible) { gzArcs.forEach(a => { a.visible = false; }); gzDot.visible = false; gzRing.visible = false; } if (!chip.hidden) chip.hidden = true; return; }
+  if (!F) { if (!$('#gzGrp').hidden) $('#gzGrp').hidden = true; if (gzDot.visible) { gzArcs.forEach(a => { a.visible = false; }); gzDot.visible = false; gzRing.visible = false; } if (!chip.hidden) chip.hidden = true; return; }
   const C = F.C.clone(); if (gzd && gzd.k === 't') C.addScaledVector(gzd.D, gzd.v);
   const act = gzd || gzHot;
   for (let i = 0; i < 3; i++) {
@@ -2926,6 +3169,7 @@ function updGizmo() {
   gzDot.position.copy(C); gzDot.scale.setScalar(F.s * 0.07); gzDot.visible = true;
   gzRing.visible = !!(gzd && gzd.k === 'r'); if (gzRing.visible) gzRing.matrix.copy(gzArcs[gzd.i].matrix);
   const cs = toScreen(C); chip.hidden = !!gzd; chip.classList.toggle('on', gzCopy);
+  const gch = $('#gzGrp'), gn = (gzGroupOn && !gzCopy ? F.ids.length : groupOf(F.b.id).length); gch.hidden = !!gzd || groupOf(F.b.id).length < 2; gch.classList.toggle('on', gzGroupOn && !gzCopy); gch.textContent = gzGroupOn && !gzCopy ? `Bağlılarla · ${gn} parça` : 'Tek başına'; gch.style.left = cs.x - rect.left + 'px'; gch.style.top = cs.y - rect.top + 60 + 'px';
   chip.style.left = cs.x - rect.left + 'px'; chip.style.top = cs.y - rect.top + 30 + 'px';
   if (!gzTipShown && !wideUI()) { gzTipShown = true; toast('Okları çek: taşı · yayları çek: döndür', 2600); }
 }
@@ -2942,7 +3186,7 @@ function gzHit(x, y, thr) {
 }
 function gzStart(h, x, y) {
   rect = cv.getBoundingClientRect(); const cs = toScreen(h.C);
-  const base = { k: h.k, i: h.i, D: h.D, C: h.C.clone(), sg: h.sg.slice(), g: h.g, b: h.b };
+  const base = { k: h.k, i: h.i, D: h.D, C: h.C.clone(), sg: h.sg.slice(), g: h.g, b: h.b, ids: h.ids, gs: h.ids.map(id => { const it = cur().find(x => x.id === id); return it && VIS.get(it.shape); }).filter(Boolean) };
   if (h.k === 't') {
     const b2 = toScreen(h.C.clone().add(h.D)); let vx = b2.x - cs.x, vy = b2.y - cs.y;
     if (Math.hypot(vx, vy) < 0.05) { vx = 0; vy = -1 / wppAt(cam.dist); }
@@ -2958,7 +3202,9 @@ function gzApply() {
   const d = gzd, M = d.g.matrix; d.g.matrixAutoUpdate = false;
   if (d.k === 't') M.makeTranslation(d.D.x * d.v, d.D.y * d.v, d.D.z * d.v);
   else { M.makeTranslation(d.C.x, d.C.y, d.C.z); M.multiply(_gm.makeRotationAxis(d.D, d.th * Math.PI / 180)); M.multiply(_gm2.makeTranslation(-d.C.x, -d.C.y, -d.C.z)); }
-  d.g.matrixWorldNeedsUpdate = true; hl.matrixAutoUpdate = false; hl.matrix.copy(M); hl.matrixWorldNeedsUpdate = true; req();
+  d.g.matrixWorldNeedsUpdate = true; hl.matrixAutoUpdate = false; hl.matrix.copy(M); hl.matrixWorldNeedsUpdate = true;
+  for (const g of d.gs || []) if (g !== d.g) { g.matrixAutoUpdate = false; g.matrix.copy(M); g.matrixWorldNeedsUpdate = true; }
+  req();
 }
 function gzMove(x, y) {
   const d = gzd; if (!d) return;
@@ -2970,13 +3216,13 @@ function gzMove(x, y) {
   }
   gzApply();
 }
-function gzReset(d) { if (!d) return; d.g.matrixAutoUpdate = true; d.g.matrix.identity(); d.g.updateMatrix(); hl.matrixAutoUpdate = true; hl.matrix.identity(); hl.updateMatrix(); req(); }
+function gzReset(d) { if (!d) return; for (const g of d.gs || []) { g.matrixAutoUpdate = true; g.matrix.identity(); g.updateMatrix(); } d.g.matrixAutoUpdate = true; d.g.matrix.identity(); d.g.updateMatrix(); hl.matrixAutoUpdate = true; hl.matrix.identity(); hl.updateMatrix(); req(); }
 function gzCancel() { const d = gzd; gzd = null; gzReset(d); }
 async function gzEnd() {
   const d = gzd; gzd = null; if (!d) return;
   if ((d.k === 't' && Math.abs(d.v) < 1e-9) || (d.k === 'r' && Math.abs(d.th) < 1e-9)) { gzReset(d); return; }
   const op = { t: 'xform', id: d.b.id, lbl: gzCopy ? 'copy' : 'gz', rot: d.k === 'r' ? { a: d.th, c: [d.C.x, d.C.y, d.C.z], ax: [d.D.x, d.D.y, d.D.z] } : null, tr: d.k === 't' ? [d.D.x * d.v, d.D.y * d.v, d.D.z * d.v] : null };
-  if (gzCopy) { op.copy = true; op.newId = nextId; }
+  if (gzCopy) { op.copy = true; op.newId = nextId; } else if (d.ids && d.ids.length > 1) op.ids = d.ids.slice();
   const keep = gzCopy ? op.newId : d.b.id, ok = await commitOp(op);
   gzReset(d);
   if (ok) { if (gzCopy && meta[d.b.id] && meta[d.b.id].color != null) { meta[keep] = Object.assign({}, meta[keep], { color: meta[d.b.id].color }); saveMeta(); refreshMats(); showList(cur()); } sel = { k: 'body', id: keep }; rebuildHL(); renderPanel(); }
@@ -3074,7 +3320,7 @@ const FORMS = {
     { k: 'at', l: 'Düzlem nerede', seg: [['side', 'Gövdenin kenarında'], ['origin', 'Orijinde']], wide: 1 },
     { k: 'keep', l: 'Aslını koru', chk: 1 }, { k: 'fuse', l: 'Tek gövde yap', chk: 1, show: E => E.keep }] },
   rotate: { t: 'Döndür', h: 'Gövdenin kendi merkezi etrafında', f: [
-    { k: 'ax', l: 'Eksen', seg: AXSEG, wide: 1 }, { k: 'a', l: 'Açı', u: '°', step: 5 }] },
+    { k: 'ax', l: 'Eksen', seg: AXSEG, wide: 1 }, { k: 'a', l: 'Açı', u: '°', step: 5 }, { k: 'grp', l: 'Bağlı parçalarla birlikte', chk: 1, wide: 1, show: E => groupOf(E.id).length > 1 }] },
   scale: { t: 'Ölçekle', h: 'Tabanı yerinde kalır', f: [{ k: 'f', l: 'Oran (2 = iki katı)', u: '×', step: 0.1 }] },
   shell: { t: 'Kabuk', h: 'Seçili yüzey açılır, içi boşalır', f: [{ k: 'th', l: 'Et kalınlığı', u: 'mm', step: 0.2 }] },
   text: { t: 'Yazı', h: E => E.mode === 'eng' ? 'Yüzeye kazınır' : E.target != null ? 'Yüzeye kabartılır' : 'Zemine yazı parçası', f: [
@@ -3126,10 +3372,14 @@ const FORMS = {
     { k: 'half', l: 'Yarım diş kaydır (dişler çakışırsa)', chk: 1, wide: 1, show: E => E.mt === 'spin' && E.link },
     { k: 'dist', l: 'Mesafe', u: 'mm', step: 1, show: E => E.mt === 'slide' }, { k: 'per', l: 'Bir gidiş-dönüş', u: 'sn', step: 0.5, show: E => E.mt === 'slide' }],
     extra: E => E.mt === 'spin' && E.link ? '<div class="chips"><button class="btn" data-a="gearplace">Kavrama konumuna getir</button><button class="btn" data-a="gearchk">Dişli kontrolü</button></div>' : '' },
-  gearchk: { t: 'Dişli kontrolü', h: () => 'İki dişli birlikte çalışır mı?', f: [
-    { k: 'other', l: 'Hangi dişliyle', seg: E => otherGears(E.id).map(b => [String(b.id), bodyName(b.id)]), wide: 1 },
+  joint: { t: 'Bağlantı', h: E => `${bodyName(E.a)} ↔ ${bodyName(E.b)} · ${E.why || ''}`, f: [
+    { k: 'jt', l: 'Bağlantı türü', seg: E => Object.entries(JT).filter(([k]) => k !== 'gear' || (isGearId(E.a) && isGearId(E.b))), wide: 1 }],
+    extra: E => `<p class="gcl g-info"><i>ℹ</i>${JDESC[E.jt] || ''}</p>${jointOf(E.a, E.b) ? '<div class="chips"><button class="btn" data-a="jdel-pair">Bu bağlantıyı kaldır</button></div>' : ''}` },
+  jlist: { t: 'Bağlantılar', h: () => `${liveJoints().length} bağlantı · renkli çizgiler 3B görünümde`, f: [],
+    extra: () => { const L = liveJoints(); return `<div class="jlist">${L.length ? L.map(j => `<div class="jrow"><i style="background:#${(JCOL[j.t] || 0x888888).toString(16).padStart(6, '0')}"></i><span><b>${esc(bodyName(j.a))}</b> ↔ <b>${esc(bodyName(j.b))}</b><small>${JT[j.t]}${j.auto ? ' · kendiliğinden bulundu' : ''}</small></span><button class="btn" data-a="jedit-${j.id}">Değiştir</button><button class="btn" data-a="jdel-${j.id}">Kaldır</button></div>`).join('') : '<p class="gcl g-info"><i>ℹ</i>Henüz bağlantı yok. <b>Bağlantıları kendiliğinden bul</b> dokunan, iç içe geçen ve kavrayan parçaları bulur; ya da <b>Bağla</b> aracıyla iki parçaya dokun.</p>'}</div><div class="chips"><button class="btn" data-a="jauto">Bağlantıları kendiliğinden bul</button><button class="btn" data-a="jtool">Elle bağla</button></div>`; } },
+  gearchk: { t: 'Dişli kontrolü', h: () => 'Birbirine bağlı tüm dişliler birlikte kontrol edilir', f: [
     { k: 'clr', l: 'Baskı boşluğu (dişler arası)', u: 'mm', step: 0.05 }],
-    extra: E => `<div id="gcRep" class="gcrep">${gcHtml(E)}</div><div class="chips gcb"><button class="btn" data-a="gc-place">Doğru yere koy ve hizala</button><button class="btn" data-a="gc-sweep">Dönerek kontrol et</button><button class="btn" data-a="gc-run">Birlikte çalıştır</button></div>` }
+    extra: E => `<div id="gcRep" class="gcrep">${gcHtml(E)}</div><div class="chips gcb"><button class="btn" data-a="gc-place">Hepsini doğru yere koy ve hizala</button><button class="btn" data-a="gc-sweep">Dönerek kontrol et</button><button class="btn" data-a="gc-run">Birlikte çalıştır</button></div>` }
 };
 function formHtml(E, noHead) {
   const F = FORMS[E.type];
@@ -3184,9 +3434,9 @@ function renderPanel() {
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
     const bI = boltInfo(cur().find(b => b.id === sel.id));
     top = T(esc(bodyName(sel.id)), bodyInfoTxt(sel.id)) + (bI && bI.hasHead ? tile('b-insert', 'mate', 'Deliğe sok', 'pri') : '') + (sel.k === 'face' ? tile('f-pat', 'pattern', 'Desen', 'pri') : '') + tile('fuse', 'fuse', 'Birleştir') + tile('cut', 'cut', 'Çıkar') + tile('intersect', 'intersect', 'Kesiştir');
-    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('iso', 'look', 'Yalnız göster')}${q('motion', 'motion', 'Hareket')}${isGearId(sel.id) && otherGears(sel.id).length ? q('gearchk', 'mate', 'Dişli kontrolü') : ''}</div>`;
+    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('iso', 'look', 'Yalnız göster')}${q('b-joint', 'chain', 'Bağla')}${q('motion', 'motion', 'Hareket')}${isGearId(sel.id) && otherGears(sel.id).length ? q('gearchk', 'mate', 'Dişli kontrolü') : ''}</div>`;
   } else if (!edit) {
-    const H = { text: ['Yazı', 'Yazının ortası olacak yere dokun'], free: ['Kalemle çiz', 'Şekli elle çiz, düzeltilir'], rect: ['Dikdörtgen', 'Köşeden köşeye sürükle'], circle: ['Daire', 'Merkezden dışa sürükle'], ngon: ['Çokgen', 'Merkezden köşeye sürükle'], slot: ['Kanal', 'Köşeden köşeye sürükle · uçlar yuvarlak olur'], line: ['Çizgi', 'Nokta nokta dokun'], hole: ['Delik', 'Yüzeye dokun'], screw: ['Vidala', 'Deliğin ağzına dokun; uygun cıvata yerleşir'], tex: ['Desen', 'Desen işlenecek yüzeye dokun'], bool: ['Birleştir · Çıkar · Kesiştir', 'İlk parçaya dokun'], split: ['Ayır', 'İkiye ayrılacak parçaya dokun'], mate: ['Birbirine geçir', 'Taşınacak parçanın yüzeyine ya da delik ağzına dokun'] }[tool];
+    const H = { text: ['Yazı', 'Yazının ortası olacak yere dokun'], free: ['Kalemle çiz', 'Şekli elle çiz, düzeltilir'], joint: ['Bağla', 'Bağlanacak iki parçaya sırayla dokun'], rect: ['Dikdörtgen', 'Köşeden köşeye sürükle'], circle: ['Daire', 'Merkezden dışa sürükle'], ngon: ['Çokgen', 'Merkezden köşeye sürükle'], slot: ['Kanal', 'Köşeden köşeye sürükle · uçlar yuvarlak olur'], line: ['Çizgi', 'Nokta nokta dokun'], hole: ['Delik', 'Yüzeye dokun'], screw: ['Vidala', 'Deliğin ağzına dokun; uygun cıvata yerleşir'], tex: ['Desen', 'Desen işlenecek yüzeye dokun'], bool: ['Birleştir · Çıkar · Kesiştir', 'İlk parçaya dokun'], split: ['Ayır', 'İkiye ayrılacak parçaya dokun'], mate: ['Birbirine geçir', 'Taşınacak parçanın yüzeyine ya da delik ağzına dokun'] }[tool];
     if (H) top = T(H[0], H[1]) + (tool === 'ngon' ? [[3, 'tri'], [5, 'hex'], [6, 'hex'], [8, 'oct']].map(([n, ic]) => tile('ng-' + n, ic, n + ' kenar', ngonSides === n ? 'on' : '')).join('') : '') + tile('help-' + tool, 'help', 'Nasıl?');
     else if (tool === 'measure') {
       if (meas && meas.b) { const d = meas.b.clone().sub(meas.a); top = T(`${fmt(d.length())} mm`, `X ${fmt(Math.abs(d.x))} · Y ${fmt(Math.abs(d.y))} · Z ${fmt(Math.abs(d.z))}`) + tile('m-pin', 'pin', 'Sabitle', 'pri'); }
@@ -3215,7 +3465,7 @@ function renderPanel() {
       : `${dims ? `<div class="dims tight">${dims}</div>` : ''}${vbar('Yükseklik', edit.val, -100, 200, gridStep)}`;
   } else if (edit.type === 'move') {
     top = edit.p2p ? T('Noktadan noktaya', edit.p2p.src ? 'Gideceği noktaya dokun (köşe, orta, merkez yakalanır)' : 'Parçada tutacağın noktaya dokun') + tile('mv-p2p', 'x', 'Vazgeç')
-      : T('Taşı', 'Okları sürükle, yaz ya da noktadan noktaya taşı') + tile('mv-p2p', 'pin', 'Noktadan noktaya', 'pri');
+      : T('Taşı', 'Okları sürükle, yaz ya da noktadan noktaya taşı') + tile('mv-p2p', 'pin', 'Noktadan noktaya', 'pri') + (groupOf(edit.id).length > 1 ? tile('mv-grp', 'chain', edit.grp !== false ? `Bağlılarla (${groupOf(edit.id).length})` : 'Tek başına', edit.grp !== false ? 'on' : '') : '');
     bot = `<div class="vbar">${['X', 'Y', 'Z'].map((a, i) => `<span class="num"><i>${a}</i><input type="number" id="m${i}" value="${fmtIn(edit.v[i])}" step="${gridStep}" inputmode="decimal"></span>`).join('')}${okb()}</div><p class="err" id="perr"></p>`;
   } else if (FORMS[edit.type]) {
     const F = FORMS[edit.type];
@@ -3228,7 +3478,7 @@ function renderPanel() {
   C.innerHTML = top; C.scrollLeft = 0; C.hidden = !top; document.body.classList.toggle('hasctx', !!top);
   P.innerHTML = bot;
   if (wideUI() && !edit && sel && (sel.k === 'body' || sel.k === 'multi')) P.innerHTML = '';
-  updRail(); bindPanel(); updErr(); req();
+  updRail(); bindPanel(); updErr(); updJointMarks(); req();
 }
 const wideUI = () => matchMedia('(min-width: 820px) and (min-height: 540px)').matches;
 /* Geniş ekranda (PC, tablet) Shapr3D gibi: parça seçilince sol menü o parçanın komutlarına döner */
@@ -3241,7 +3491,7 @@ function updRail() {
   if (rc.dataset.key === key) return; rc.dataset.key = key;
   rc.innerHTML = sel.k === 'multi'
     ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-iso', 'look', 'Yalnız bunları göster') + (sel.ids.length === 2 && sel.ids.every(isGearId) ? it('mm-gear', 'mate', 'Dişli kontrolü') : '') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
-    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + (isGearId(sel.id) && otherGears(sel.id).length ? it('gearchk', 'mate', 'Dişli kontrolü') : '') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('iso', 'look', 'Yalnız bunu göster', 'I') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
+    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('b-joint', 'chain', 'Bağla', 'J') + it('motion', 'motion', 'Hareket', 'K') + (isGearId(sel.id) && otherGears(sel.id).length ? it('gearchk', 'mate', 'Dişli kontrolü') : '') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('iso', 'look', 'Yalnız bunu göster', 'I') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
   rc.querySelectorAll('[data-ra]').forEach(b => b.addEventListener('click', () => act(b.dataset.ra)));
 }
 /* Klavye açılınca ekran küçülür: paneli yeniden çizmek kutuyu silip klavyeyi kapatıyordu. Yalnız geniş/dar düzen değişince ve yazı kutusu odakta değilken yeniden çiz */
@@ -3253,6 +3503,7 @@ addEventListener('resize', () => {
 });
 function updIso() { $('#isoChip').hidden = !isoIds; }
 $('#isoChip').addEventListener('click', () => act('iso-off'));
+$('#gzGrp').addEventListener('click', () => { gzGroupOn = !gzGroupOn; toast(gzGroupOn ? 'Bağlı parçalar birlikte taşınır' : 'Yalnız bu parça taşınır', 1600); req(); });
 $('#gzCopy').addEventListener('click', () => { gzCopy = !gzCopy; toast(gzCopy ? 'Kopyalama açık: çektiğinde kopyası oluşur' : 'Kopyalama kapalı', 1600); req(); });
 const fmtIn = v => String(Math.round((+v || 0) * 1000) / 1000);
 function setVal(v) {
@@ -3315,6 +3566,15 @@ function startBodyEdit(E) { showList(cur()); sel = null; edit = E; rebuildHL(); 
 function act(a) {
   if (a === 'ok') return applyEdit();
   if (a === 'cancel') return cancelEdit();
+  { const E0 = edit;
+  if (a === 'mv-grp' && E0 && E0.type === 'move') { E0.grp = E0.grp === false; renderPanel(); schedulePreview(); return; }
+  if (a === 'joints') { commitPending(); if (playing) setPlay(false); setTool('select'); edit = { type: 'jlist' }; sel = null; rebuildHL(); renderPanel(); return; }
+  if (a === 'jtool') { edit = null; setTool('joint'); return; }
+  if (a === 'jauto') { autoJoints().then(n => { toast(n ? `${n} bağlantı bulundu · gerekirse türünü değiştir` : 'Yeni bağlantı bulunamadı', 2600); edit = { type: 'jlist' }; sel = null; rebuildHL(); renderPanel(); }); return; }
+  if (a.startsWith('jdel-')) { const k = a.slice(5); if (k === 'pair' && E0 && E0.type === 'joint') { const j = jointOf(E0.a, E0.b); joints = joints.filter(x => x !== j); } else joints = joints.filter(j => String(j.id) !== k); saveJoints(); if (k === 'pair') { edit = null; backToSelect(); } renderPanel(); toast('Bağlantı kaldırıldı'); return; }
+  if (a.startsWith('jedit-')) { const j = joints.find(x => String(x.id) === a.slice(6)); if (j) startBodyEdit({ type: 'joint', a: j.a, b: j.b, id: j.b, jt: j.t, why: '', c: j.c, ax: j.ax, back: 'jlist' }); return; }
+  if (a === 'b-joint') { if (sel && sel.k === 'body') { const id = sel.id; setTool('joint'); pendingJoint = { a: id }; sel = { k: 'body', id }; rebuildHL(); renderPanel(); toast('Bağlanacak ikinci parçaya dokun'); } return; }
+  }
   if (a === 'h-center') { if (edit && edit.type === 'hole' && edit.fb) { edit.ox = Math.round((edit.fb[1] - edit.fb[0]) / 2 * 1000) / 1000; edit.oy = Math.round((edit.fb[3] - edit.fb[2]) / 2 * 1000) / 1000; renderPanel(); schedulePreview(); } return; }
   if (a === 'f-pat') {
     let id, gi, p, n;
@@ -3360,7 +3620,7 @@ function act(a) {
   if (a.startsWith('ng-')) { ngonSides = +a.slice(3); renderPanel(); return; }
   if (a === 'iso' || a === 'mm-iso') { const ids = sel && sel.k === 'multi' ? sel.ids : sel ? [sel.id] : []; if (!ids.length) return; isoIds = new Set(ids); clearSel(); showList(cur()); updIso(); return; }
   if (a === 'iso-off') { isoIds = null; showList(cur()); updIso(); return; }
-  if (a.startsWith('help-')) { openHelp({ text: 'text', free: 'pen', rect: 'sketch', circle: 'sketch', ngon: 'sketch', slot: 'sketch', line: 'sketch', hole: 'hole', measure: 'measure', screw: 'tools2', tex: 'texture', bool: 'tools2', split: 'tools2', mate: 'tools2' }[a.slice(5)] || null); return; }
+  if (a.startsWith('help-')) { openHelp({ text: 'text', free: 'pen', joint: 'joint', rect: 'sketch', circle: 'sketch', ngon: 'sketch', slot: 'sketch', line: 'sketch', hole: 'hole', measure: 'measure', screw: 'tools2', tex: 'texture', bool: 'tools2', split: 'tools2', mate: 'tools2' }[a.slice(5)] || null); return; }
   if ((a === 'm-ext' || a === 'm-rev') && edit && edit.type === 'extrude') { edit.mode = a === 'm-rev' ? 'rev' : 'ext'; renderPanel(); schedulePreview(); return; }
   if (a === 'polyundo') { if (draft && draft.k === 'poly') { draft.pts.pop(); draft.arcs.length = Math.max(0, draft.pts.length - 1); if (!draft.pts.length) clearDraft(); else updPoly(); renderPanel(); } return; }
   if (a === 'polyarc') { if (draft && draft.k === 'poly') { draft.arcMode = !draft.arcMode; if (draft.cand) updCand(draft.cand.sx, draft.cand.sy); renderPanel(); } return; }
@@ -3386,20 +3646,19 @@ function act(a) {
   const b = cur().find(b => b.id === id); if (!b) return;
   const B = bbC(b.shape);
   if (a === 'gearchk' || a === 'mm-gear') {
-    let A, Bid;
-    if (a === 'mm-gear' && sel && sel.k === 'multi') [A, Bid] = sel.ids;
-    else { A = E0 && E0.type === 'motion' ? E0.id : sel && sel.id; Bid = E0 && E0.type === 'motion' && E0.link ? +E0.link : meshPartner(A); if (Bid == null) { const o = otherGears(A); if (o.length) { const c = bbC(cur().find(b => b.id === A).shape).c; o.sort((x, y) => { const p = bbC(x.shape).c, q = bbC(y.shape).c; return Math.hypot(p[0] - c[0], p[1] - c[1]) - Math.hypot(q[0] - c[0], q[1] - c[1]); }); Bid = o[0].id; } } }
-    if (A == null || Bid == null) { toast('Kontrol için ikinci bir dişli gerekli'); return; }
+    const A = a === 'mm-gear' && sel && sel.k === 'multi' ? sel.ids[0] : E0 && E0.type === 'motion' ? E0.id : sel && sel.id;
+    if (A == null) return;
     if (playing) setPlay(false);
-    startBodyEdit({ type: 'gearchk', id: A, other: String(Bid), clr: 0.2, sweep: null }); return;
+    startBodyEdit({ type: 'gearchk', id: A, clr: 0.2, sweep: null }); return;
   }
-  if (a === 'gc-place' && E0 && E0.type === 'gearchk') { gearPlace(null, E0.id, +E0.other, +E0.clr || 0).then(ok => { edit = E0; sel = null; E0.sweep = null; renderPanel(); if (ok) toast('Doğru mesafeye kondu ve dişler hizalandı'); }); return; }
+  if (a === 'gc-place' && E0 && E0.type === 'gearchk') { gearPlaceAll(E0).then(n => { edit = E0; sel = null; E0.sweep = null; renderPanel(); if (n) toast(`${n} dişli doğru yere kondu ve hizalandı`); }); return; }
   if (a === 'gc-sweep' && E0 && E0.type === 'gearchk') { gearSweep(E0); return; }
   if (a === 'gc-run' && E0 && E0.type === 'gearchk') {
-    const A = E0.id, Bid = +E0.other, ma = meta[A] = meta[A] || {}, mb = meta[Bid] = meta[Bid] || {};
-    if (!ma.anim || ma.anim.type !== 'spin' || ma.anim.link != null) ma.anim = { type: 'spin', ax: 'z', rpm: 10, link: null };
-    mb.anim = { type: 'spin', ax: 'z', rpm: 0, link: A };
-    saveMeta(); edit = null; sel = null; renderPanel(); setPlay(true); toast('Dişliler birlikte dönüyor · yavaş izlemek için 0,25×', 2600); return;
+    const S = gearSystem(), c = S.of.get(E0.id), ids = c ? c.ids : [E0.id];
+    for (const i of ids) { const m = meta[i]; if (m && m.anim && m.anim.type === 'spin') delete m.anim; }
+    const ma = meta[E0.id] = meta[E0.id] || {}; ma.anim = { type: 'spin', ax: 'z', rpm: 10, link: null };
+    saveMeta(); edit = null; sel = null; renderPanel(); setPlay(true);
+    toast(c && c.lock ? 'Dişliler kilitli: halka olduğu için dönmüyor' : `${ids.length} dişli birlikte dönüyor · yavaş izlemek için 0,25×`, 2800); return;
   }
   if (a === 'gearplace') { gearPlace(E0).then(ok => { if (ok) { toast('Dişliler kavrama konumunda'); renderPanel(); } }); return; }
   if (a === 'mface') { if (!E0 || E0.type !== 'pushpull') return; showList(cur()); pendingMate = { mode: 'face', a: id, p: E0.p, n: E0.n }; edit = null; sel = null; rebuildHL(); renderPanel(); return; }
@@ -3456,8 +3715,8 @@ function act(a) {
     rebuildHL(); renderPanel(); schedulePreview(); return;
   }
   if (a === 'shell') { if (!E0 || E0.type !== 'pushpull') return; startBodyEdit({ type: 'shell', id, shape: E0.shape, gi: E0.gi, p: E0.p, n: E0.n, th: 2 }); sel = { k: 'face', id, gi: E0.gi, planar: true }; rebuildHL(); return; }
-  if (a === 'move') return startBodyEdit({ type: 'move', id, v: [0, 0, 0], c: B.c });
-  if (a === 'rotate') return startBodyEdit({ type: 'rotate', id, ax: 'z', a: 90 });
+  if (a === 'move') return startBodyEdit({ type: 'move', id, v: [0, 0, 0], c: B.c, grp: true });
+  if (a === 'rotate') return startBodyEdit({ type: 'rotate', id, ax: 'z', a: 90, grp: true });
   if (a === 'scale') return startBodyEdit({ type: 'scale', id, f: 2 });
   if (a === 'mirror') return startBodyEdit({ type: 'mirror', id, pl: 'YZ', at: 'side', keep: true, fuse: true });
   if (a === 'pattern') return startBodyEdit({ type: 'pattern', id, mode: 'lin', ax: 'x', n: 3, d: Math.ceil(B.max[0] - B.min[0] + 5), ang: 360, fuse: false });
@@ -3475,7 +3734,7 @@ const CATS = {
   ciz: { name: 'Çiz', icon: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', tools: ['rect', 'circle', 'ngon', 'slot', 'line', 'free', 'text'] },
   ekle: { name: 'Ekle', icon: '<path d="M12 5v14M5 12h14"/>', prims: true },
   bic: { name: 'Biçim', icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>', tools: ['hole', 'tex', 'split', 'bool'] },
-  mon: { name: 'Montaj', icon: '<path d="M8 3h8v3H8z"/><path d="M10 6v12l2 3 2-3V6"/><path d="M10 9l4 1.5M10 12l4 1.5M10 15l4 1.5"/>', tools: ['screw', 'mate'] },
+  mon: { name: 'Montaj', icon: '<path d="M8 3h8v3H8z"/><path d="M10 6v12l2 3 2-3V6"/><path d="M10 9l4 1.5M10 12l4 1.5M10 15l4 1.5"/>', tools: ['joint', 'screw', 'mate'], acts: [['joints', 'Bağlantılar', '<path d="M4 6h16M4 12h16M4 18h10"/>'], ['jauto', 'Bağlantıları kendiliğinden bul', '<path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="4"/>']] },
   olc: { name: 'Ölç', icon: '<path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/>', tools: ['measure'], acts: [['clash', 'Çakışma kontrolü', '<rect x="3" y="8" width="11" height="11" rx="1"/><rect x="10" y="4" width="11" height="11" rx="1"/>'], ['dims', 'Ölçü etiketleri', '<path d="M4 16h16M4 12v8M20 12v8"/>']] }
 };
 const toolBtn = t => document.querySelector(`#toolStore [data-tool="${t}"]`);
@@ -3507,12 +3766,12 @@ function openFly(k) {
   f.style.top = Math.max(8, Math.min(r.top - pr.top - 6, pr.height - f.offsetHeight - 12)) + 'px';
   f.querySelectorAll('[data-ft]').forEach(b => b.addEventListener('click', () => { closeFly(); lastInCat[k] = b.dataset.ft; setTool(b.dataset.ft); }));
   f.querySelectorAll('[data-fp]').forEach(b => b.addEventListener('click', () => { closeFly(); document.querySelector(`#prims [data-prim="${b.dataset.fp}"]`).click(); }));
-  f.querySelectorAll('[data-fa]').forEach(b => b.addEventListener('click', () => { closeFly(); if (b.dataset.fa === 'clash') checkClash(); else if (b.dataset.fa === 'dims') { if (!dims.length) toast('Henüz sabitlenmiş ölçü yok · Ölç aracıyla ölçüp Sabitle'); else { dimsOn = !dimsOn; buildDims(); toast(dimsOn ? 'Ölçüler gösteriliyor' : 'Ölçüler gizlendi'); } } }));
+  f.querySelectorAll('[data-fa]').forEach(b => b.addEventListener('click', () => { closeFly(); if (b.dataset.fa === 'clash') checkClash(); else if (b.dataset.fa === 'joints' || b.dataset.fa === 'jauto') act(b.dataset.fa); else if (b.dataset.fa === 'dims') { if (!dims.length) toast('Henüz sabitlenmiş ölçü yok · Ölç aracıyla ölçüp Sabitle'); else { dimsOn = !dimsOn; buildDims(); toast(dimsOn ? 'Ölçüler gösteriliyor' : 'Ölçüler gizlendi'); } } }));
 }
 document.querySelectorAll('.tools [data-cat]').forEach(b => b.addEventListener('click', () => openFly(b.dataset.cat)));
 document.addEventListener('pointerdown', e => { const f = $('#fly'); if (f && !f.hidden && !f.contains(e.target) && !e.target.closest('.tools [data-cat]')) closeFly(); }, true);
 function setTool(t) {
-  commitPending();
+  commitPending(); pendingJoint = null;
   if (draft || fs) { fs = null; clearDraft(); }
   if (t !== 'measure') clearMeas();
   clearClash();
@@ -3612,7 +3871,7 @@ $('#secX').addEventListener('click', () => setSection(null));
 async function saveProject() {
   commitPending();
   if (!cur().length) { toast('Kaydedilecek model yok'); return; }
-  const data = { app: 'ascad', v: 1, ops: states.slice(1, hi + 1).map(s => JSON.parse(opJSON(s.op))), meta, dims };
+  const data = { app: 'ascad', v: 1, ops: states.slice(1, hi + 1).map(s => JSON.parse(opJSON(s.op))), meta, dims, joints };
   const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
   await saveFile(`ascad-proje-${stamp}.json`, new Blob([JSON.stringify(data)], { type: 'application/json' }));
 }
@@ -3635,7 +3894,7 @@ $('#projIn').addEventListener('change', async e => {
   let data = null; try { data = JSON.parse(await f.text()); } catch (err) {}
   if (!data || !Array.isArray(data.ops)) { toast('Bu bir ascad proje dosyası değil'); return; }
   cancelEdit(); clearMeas(); setBusy(true); await waitPaint();
-  try { if (playing) setPlay(false); meta = data.meta || {}; saveMeta(); dims = Array.isArray(data.dims) ? data.dims : []; saveDims(); buildDims(); MATS.clear(); const bad = await loadOps(data.ops); persist(); updPlay(); toast(bad ? `Proje açıldı (${bad} adım uygulanamadı)` : 'Proje açıldı: ' + f.name); }
+  try { if (playing) setPlay(false); meta = data.meta || {}; saveMeta(); joints = Array.isArray(data.joints) ? data.joints : []; saveJoints(); dims = Array.isArray(data.dims) ? data.dims : []; saveDims(); buildDims(); MATS.clear(); const bad = await loadOps(data.ops); persist(); updPlay(); toast(bad ? `Proje açıldı (${bad} adım uygulanamadı)` : 'Proje açıldı: ' + f.name); }
   finally { setBusy(false); }
 });
 function showTips() {
@@ -3673,7 +3932,7 @@ function modal(html, binds) {
 }
 function askNew() {
   modal(`<h2>Yeni proje</h2><p>Şu anki model silinecek. Önce STL ya da STEP olarak kaydetmek isteyebilirsin.</p><div class="row"><button class="btn pri" data-m="yes" style="background:var(--bad)">Sil ve yeni başla</button><button class="btn" data-m="no">Vazgeç</button></div>`,
-    { yes: () => { cancelEdit(); clearMeas(); setSection(null); if (playing) setPlay(false); states = [{ list: [], op: null }]; hi = 0; nextId = 1; meta = {}; saveMeta(); dims = []; saveDims(); buildDims(); MATS.clear(); showList([]); persist(); updUndo(); fitView(); renderPanel(); } });
+    { yes: () => { cancelEdit(); clearMeas(); setSection(null); if (playing) setPlay(false); states = [{ list: [], op: null }]; hi = 0; nextId = 1; meta = {}; saveMeta(); joints = []; saveJoints(); dims = []; saveDims(); buildDims(); MATS.clear(); showList([]); persist(); updUndo(); fitView(); renderPanel(); } });
 }
 function showAbout() {
   modal(`<h2>ascad</h2><p>Dokunmatik ekran ve kalem için ücretsiz 3D tasarım uygulaması. Ölçüler milimetre. Proje bu cihazda otomatik kaydedilir.</p>
@@ -3881,12 +4140,12 @@ window.addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && k === 'd' && sel && sel.k === 'body' && !edit) { e.preventDefault(); act('copy'); }
   else if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'a') { e.preventDefault(); clearSel(); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && !edit) {
-    const B = sel && sel.k === 'body', M = B ? { m: 'move', r: 'rotate', s: 'scale', h: 'b-hide', k: 'motion', i: 'iso' } : { l: 'line', r: 'rect', c: 'circle', g: 'ngon', o: 'slot', t: 'text', p: 'free' };
+    const B = sel && sel.k === 'body', M = B ? { m: 'move', r: 'rotate', s: 'scale', h: 'b-hide', k: 'motion', i: 'iso', j: 'b-joint' } : { l: 'line', r: 'rect', c: 'circle', g: 'ngon', o: 'slot', t: 'text', p: 'free' };
     if (M[k]) { e.preventDefault(); if (B) act(M[k]); else setTool(M[k]); }
   }
 });
 
-window.__cad = { commitOp: op => commitOp(op), texStart: (id, p, n) => { const b = cur().find(b => b.id === id); const gi = findFaceGroup(meshInfo(b.shape), p, n); texStart(id, gi, p, n); return gi; }, bb: id => { const b = cur().find(b => b.id === id); return b && b.shape.boundingBox.bounds; }, gz: () => { const F = gzFrame(); return F && { C: F.C.toArray(), s: F.s, r: F.r, sg: F.sg }; }, dbgRod: (size, len, head) => { thrDbg = []; const t = performance.now(); const r = externalThreadRod(size, len, 0, 0, head); return { ms: Math.round(performance.now() - t), v: Math.round(R.measureVolume(r)), tries: thrDbg }; }, setEdit: o => { Object.assign(edit, o); renderPanel(); schedulePreview(); }, fit: () => fitView(), visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
+window.__cad = { group: id => groupOf(id), joints: () => liveJoints(), commitOp: op => commitOp(op), texStart: (id, p, n) => { const b = cur().find(b => b.id === id); const gi = findFaceGroup(meshInfo(b.shape), p, n); texStart(id, gi, p, n); return gi; }, bb: id => { const b = cur().find(b => b.id === id); return b && b.shape.boundingBox.bounds; }, gz: () => { const F = gzFrame(); return F && { C: F.C.toArray(), s: F.s, r: F.r, sg: F.sg }; }, dbgRod: (size, len, head) => { thrDbg = []; const t = performance.now(); const r = externalThreadRod(size, len, 0, 0, head); return { ms: Math.round(performance.now() - t), v: Math.round(R.measureVolume(r)), tries: thrDbg }; }, setEdit: o => { Object.assign(edit, o); renderPanel(); schedulePreview(); }, fit: () => fitView(), visMat: () => cur().map(b => { const g = VIS.get(b.shape); return g ? g.matrix.elements.map(v => Math.round(v * 100) / 100).filter((v, i) => i >= 12 && i < 15).concat([Math.round(Math.atan2(g.matrix.elements[1], g.matrix.elements[0]) * 180 / Math.PI)]) : null; }), setTool: t => setTool(t), addPrim: k => document.querySelector(`#prims [data-prim="${k}"]`).click(), boltInfo: id => boltInfo(cur().find(b => b.id === id)), selectBody: id => { sel = { k: 'body', id }; edit = null; rebuildHL(); renderPanel(); }, pivotVis: () => pivotMark.visible, fine: () => fineKey, snapState: () => ({ a: draft && draft.a, ep: edit && edit.p, vis: snapMark.visible, cand: draft && draft.cand && { a: draft.cand.a, st: draft.cand.st }, st: draft && draft.st, b: draft && draft.b }), camState: () => ({ th: cam.th, ph: cam.ph, tw: !!camTw }), cubeVis: () => [...cubeEl.children].filter(e => e.style.display !== 'none').map(e => e.textContent + (e.classList.contains('hot') ? '*' : '')), cur: () => cur(), meshInfo, act, dims: () => dims, photo: () => photo && { w: photo.w, cx: photo.cx, cy: photo.cy, asp: photo.asp }, png: async () => Array.from(new Uint8Array(await (await pngBlob()).arrayBuffer())), draft: () => draft && { pts: draft.pts, arcs: draft.arcs, arcMode: draft.arcMode }, threeMF: async () => new Uint8Array(await threeMFBlob(cur()).arrayBuffer()), colorZip: async () => new Uint8Array(await (await colorStlZip(cur())).arrayBuffer()), fontReady: () => fontReady, recognizeTest: (pts, scr) => { const r = recognizeFree({ pl: { o: [0, 0, 0], n: [0, 0, 1], xd: [1, 0, 0], target: null }, pts, scr }); return r; }, setBed, bedInfo: () => ({ bedKey, bedFits, gridE }), openHistStep, checkClash, clashes: () => clashes && clashes.map(c => [c.a, c.b, Math.round(c.v)]), setPlay, metaOf: id => meta[id], setSection, meas: () => meas && { d: meas.b ? meas.a.distanceTo(meas.b) : null, r: meas.r, ka: meas.ka, kb: meas.kb, a: meas.a.toArray().map(v => Math.round(v * 10) / 10) }, setViewMode, openParts, dbgMats: () => cur().map(b => { const g = VIS.get(b.shape); return { id: b.id, vis: g && g.visible, col: g && g.userData.mesh.material.color.getHexString(), meta: meta[b.id] }; }), toScreen: v => { rect = cv.getBoundingClientRect(); return toScreen(new THREE.Vector3(...v)); }, state: () => ({ tool, sel, edit: edit && { type: edit.type, val: edit.val, err: edit.err ? String(edit.err.message || edit.err) : null, preview: !!edit.preview } }) };
 renderPanel();
 loadEngine();
 }
