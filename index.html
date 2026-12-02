@@ -283,6 +283,13 @@ body:has(#player:not([hidden])) #panel{display:none}
 #isoChip{position:absolute;left:50%;top:calc(70px + var(--sat));transform:translateX(-50%);z-index:24;height:34px;padding:0 14px;border-radius:999px;background:#14181d;color:#fff;font-size:12.5px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.25);animation:ctxIn .2s}
 #isoChip b{color:#ffb27a}
 body.hasctx #isoChip{top:calc(140px + var(--sat))}
+.gcrep{margin:2px 0 6px;display:flex;flex-direction:column;gap:3px}
+.gcl{margin:0;font-size:12.5px;display:flex;gap:7px;align-items:flex-start;line-height:1.35}
+.gcl i{font-style:normal;font-weight:900;width:16px;flex:none;text-align:center}
+.gcl.g-ok i{color:#30a46c}.gcl.g-bad i{color:#e5484d}.gcl.g-warn i{color:#f5a524}.gcl.g-info i{color:var(--mute)}
+.gcsum{margin:4px 0 0;font-size:13px;font-weight:800;padding:7px 10px;border-radius:10px}
+.gcsum.g-ok{background:rgba(48,164,108,.14);color:#1f7a4f}.gcsum.g-bad{background:rgba(229,72,77,.12);color:#b4282d}
+.gcb{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -375,7 +382,7 @@ body.hasctx #isoChip{top:calc(140px + var(--sat))}
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.10.2</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.11</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -884,6 +891,10 @@ function pushState(list, op) {
   showList(list); persist(); updUndo(); updPlay();
 }
 function noteOp(op) {
+  const inh = (src, dst) => { const g = meta[src] && meta[src].gear; if (!g) return; meta[dst] = Object.assign(meta[dst] || {}, { gear: Object.assign({}, g) }); if (!meta[dst].name) meta[dst].name = `Dişli ${g.z} diş`; };
+  if ((op.t === 'copy' || (op.t === 'xform' && op.copy) || (op.t === 'mirror' && op.keep && !op.fuse)) && op.newId) { inh(op.id, op.newId); saveMeta(); }
+  if (op.t === 'pattern' && !op.fuse) { for (let k = 0; k < op.n - 1; k++) inh(op.id, op.newId + k); saveMeta(); }
+  if (op.t === 'many' && op.act === 'copy') { op.ids.forEach((id, k) => inh(id, op.newId + k)); saveMeta(); }
   if (op.t === 'gear') { const m = meta[op.newId] = meta[op.newId] || {}; m.gear = { z: op.z, m: op.m }; if (!m.name) m.name = `Dişli ${op.z} diş`; saveMeta(); }
   if (op.t === 'import' && op.name && !(meta[op.newId] && meta[op.newId].name)) { meta[op.newId] = Object.assign(meta[op.newId] || {}, { name: op.name.replace(/\.(step|stp)$/i, '') }); saveMeta(); }
 }
@@ -1587,6 +1598,7 @@ function schedulePreview() {
   else splitPlane.visible = false;
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); } return; }
   if (edit.type === 'photocal') return;
+  if (edit.type === 'gearchk') { edit.sweep = null; const r = $('#gcRep'); if (r) r.innerHTML = gcHtml(edit); return; }
   if (edit.type === 'motion') { pvT0 = performance.now(); const sm = document.querySelector('#ctx .ttl span'); if (sm) sm.textContent = FORMS.motion.h(edit); req(); return; }
   if (edit.type === 'hole' && edit.fb && edit.hpl) { const P = toWorld(edit.hpl, edit.fb[0] + (+edit.ox || 0), edit.fb[2] + (+edit.oy || 0)); edit.p = [P.x, P.y, P.z]; holeMark(P); }
   if (pvBusy) { pvDirty = true; return; }
@@ -1630,6 +1642,7 @@ function commitPending() {
 async function applyEdit() {
   if (!edit) return;
   if (edit.type === 'motion') { saveMotion(edit); return; }
+  if (edit.type === 'gearchk') { edit = null; renderPanel(); return; }
   if (edit.type === 'photo') { if (photo) { Object.assign(photo, photoVals(edit)); photoUpd(); if (!savePhoto()) toast('Fotoğraf kalıcı kaydedilemedi (çok büyük)'); } edit = null; renderPanel(); return; }
   if (edit.type === 'photocal') {
     const E = edit, f = E.len / E.d0;
@@ -2368,9 +2381,48 @@ function mateTap(x, y, type) {
     pendingMate = null; rebuildHL(); renderPanel(); commitOp(op).then(ok => ok && toast('Eksenler hizalandı · gerekirse Taşı ile içeri kaydır'));
   }
 }
-const isGearId = id => !!(meta[id] && meta[id].gear);
-const otherGears = id => cur().filter(b => b.id !== id && isGearId(b.id));
-function gearRatioTxt(E) { const a = meta[E.id] && meta[E.id].gear, b = meta[+E.link] && meta[+E.link].gear; return a && b ? `Oran ${b.z}:${a.z} · ters yönde döner` : ''; }
+/* Dişli bilgisi: kendi kaydı yoksa geçmişten bulunur (kopya, dizi, ayna, çoklu kopya dişliliği korur) */
+let GH = { hi: -1, st: null, map: null };
+function histGears() {
+  if (GH.hi === hi && GH.st === states[hi]) return GH.map;
+  const M = new Map();
+  for (let i = 1; i <= hi && i < states.length; i++) {
+    const op = states[i].op; if (!op) continue;
+    if (op.t === 'gear') M.set(op.newId, { z: op.z, m: op.m });
+    else if ((op.t === 'copy' || (op.t === 'xform' && op.copy)) && M.has(op.id)) M.set(op.newId, M.get(op.id));
+    else if (op.t === 'mirror' && op.keep && !op.fuse && M.has(op.id)) M.set(op.newId, M.get(op.id));
+    else if (op.t === 'pattern' && !op.fuse && M.has(op.id)) for (let k = 0; k < op.n - 1; k++) M.set(op.newId + k, M.get(op.id));
+    else if (op.t === 'many' && op.act === 'copy') op.ids.forEach((id, k) => { if (M.has(id)) M.set(op.newId + k, M.get(id)); });
+  }
+  GH = { hi, st: states[hi], map: M }; return M;
+}
+const gearOf = id => (meta[id] && meta[id].gear) || histGears().get(id) || null;
+const isGearId = id => !!gearOf(id);
+const otherGears = id => cur().filter(b => b.id !== id && isGearId(b.id) && !isHidden(b.id));
+/* Dişlinin merkezi ve diş açısı (gerçek geometriden) */
+function gearGeom(b) {
+  const g = gearOf(b.id); if (!g) return null;
+  const B = bbC(b.shape), ra = g.m * (g.z / 2 + 1), ext = Math.max(B.max[0] - B.min[0], B.max[1] - B.min[1]);
+  const axisOk = Math.abs(ext - 2 * ra) < Math.max(0.6, g.m * 0.8);
+  const mi = meshInfo(b.shape), P = mi.pos; let sx = 0, sy = 0, n = 0;
+  for (let k = 0; k < P.length; k += 3) { const dx = P[k] - B.c[0], dy = P[k + 1] - B.c[1], r = Math.hypot(dx, dy); if (Math.abs(r - ra) < 0.03 * g.m + 0.005) { const a = Math.atan2(dy, dx) * g.z; sx += Math.cos(a); sy += Math.sin(a); n++; } }
+  return { z: g.z, m: g.m, c: B.c, z0: B.min[2], z1: B.max[2], ra, th: n ? Math.atan2(sy, sx) / g.z : 0, axisOk };
+}
+const wrapPI = a => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
+function gearPair(A, Bd) {
+  const a = gearGeom(A), b = gearGeom(Bd); if (!a || !b) return null;
+  const dx = b.c[0] - a.c[0], dy = b.c[1] - a.c[1], dist = Math.hypot(dx, dy), al = Math.atan2(dy, dx), ideal = a.m * (a.z + b.z) / 2;
+  const dz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+  const del = wrapPI(a.z * (a.th - al) + b.z * (b.th - al - Math.PI) - Math.PI);
+  return { a, b, dist, al, ideal, bl: dist - ideal, dz, del, sameM: Math.abs(a.m - b.m) < 1e-6 };
+}
+/* En yakın, kavrama mesafesindeki dişli */
+function meshPartner(id) {
+  const A = cur().find(b => b.id === id); let best = null, bd = Infinity;
+  for (const B of otherGears(id)) { const P = gearPair(A, B); if (!P || !P.sameM) continue; const d = Math.abs(P.bl); if (d < P.a.m * 1.2 && d < bd) { bd = d; best = B.id; } }
+  return best;
+}
+function gearRatioTxt(E) { const a = gearOf(E.id), b = gearOf(+E.link); return a && b ? `Oran ${b.z}:${a.z} · ters yönde döner` : ''; }
 function saveMotion(E) {
   const m = meta[E.id] = meta[E.id] || {};
   if (E.mt === 'none') delete m.anim;
@@ -2381,14 +2433,56 @@ function saveMotion(E) {
   saveMeta(); edit = null; sel = null; showList(cur()); rebuildHL(); renderPanel(); updPlay();
   if (m.anim) { if (playing) setPlay(false); setPlay(true); toast('Oynatılıyor · alttaki çubukla durdur, sar, hızlandır', 2600); }
 }
-async function gearPlace(E) {
-  const A = cur().find(b => b.id === +E.link), Bd = cur().find(b => b.id === E.id); if (!A || !Bd) return;
-  const ga = meta[A.id].gear, gb = meta[Bd.id].gear;
-  if (Math.abs(ga.m - gb.m) > 1e-9) { toast('İki dişlinin modülü aynı olmalı'); return; }
-  const ca = bbC(A.shape), cb = bbC(Bd.shape), dist = ga.m * (ga.z + gb.z) / 2;
-  const tr = [ca.c[0] + dist - cb.c[0], ca.c[1] - cb.c[1], ca.min[2] - cb.min[2]];
-  const op = { t: 'xform', id: Bd.id, rot: gb.z % 2 === 0 ? { a: 180 / gb.z, c: cb.c, ax: [0, 0, 1] } : null, tr };
-  if (await commitOp(op)) { E.shape = null; toast('Dişliler kavrama konumunda'); renderPanel(); }
+async function gearPlace(E, Aid, Bid, clr = 0) {
+  Aid = Aid != null ? Aid : +E.link; Bid = Bid != null ? Bid : E.id;
+  const A = cur().find(b => b.id === Aid), Bd = cur().find(b => b.id === Bid); if (!A || !Bd) return false;
+  const P = gearPair(A, Bd); if (!P) return false;
+  if (!P.sameM) { toast('İki dişlinin modülü aynı olmalı'); return false; }
+  if (!P.a.axisOk || !P.b.axisOk) { toast('Dişliler düz yatmalı (eksenleri dik / Z yönünde)'); return false; }
+  const u = P.dist > 1e-6 ? [Math.cos(P.al), Math.sin(P.al)] : [1, 0], al = P.dist > 1e-6 ? P.al : 0, D = P.ideal + clr;
+  const nc = [P.a.c[0] + u[0] * D, P.a.c[1] + u[1] * D];
+  const del = wrapPI(P.a.z * (P.a.th - al) + P.b.z * (P.b.th - al - Math.PI) - Math.PI), rho = -del / P.b.z * 180 / Math.PI;
+  const tz = P.dz > 0 ? 0 : P.a.z0 - P.b.z0;
+  const op = { t: 'xform', id: Bd.id, lbl: 'gear', rot: Math.abs(rho) > 1e-6 ? { a: rho, c: P.b.c, ax: [0, 0, 1] } : null, tr: [nc[0] - P.b.c[0], nc[1] - P.b.c[1], tz] };
+  const ok = await commitOp(op); if (ok && E) E.shape = null; return ok;
+}
+function gcHtml(E) {
+  const A = cur().find(b => b.id === E.id), Bd = cur().find(b => b.id === +E.other);
+  if (!A || !Bd) return '<p class="gcl g-bad">İkinci dişliyi seç</p>';
+  const P = gearPair(A, Bd); if (!P) return '';
+  const ok = (c, t) => `<p class="gcl ${c ? 'g-ok' : 'g-bad'}"><i>${c ? '✓' : '✕'}</i>${t}</p>`, warn = t => `<p class="gcl g-warn"><i>!</i>${t}</p>`;
+  const clr = +E.clr || 0, out = [];
+  out.push(ok(P.sameM, P.sameM ? `Modül aynı · ${fmt(P.a.m)}` : `Modüller farklı (${fmt(P.a.m)} ve ${fmt(P.b.m)}): bu dişliler birlikte çalışmaz`));
+  out.push(`<p class="gcl g-info"><i>⚙</i>${P.a.z} diş ↔ ${P.b.z} diş · oran ${fmt(Math.round(P.b.z / P.a.z * 100) / 100)} · ters yönde döner</p>`);
+  if (!P.a.axisOk || !P.b.axisOk) out.push(ok(false, 'Dişlilerden biri yatık: ikisi de düz (Z ekseninde) olmalı'));
+  out.push(ok(P.dz > 0.05, P.dz > 0.05 ? `Aynı yükseklikte · ${fmt(Math.round(P.dz * 100) / 100)} mm temas` : 'Farklı yükseklikte: dişler birbirine değmiyor'));
+  const bl = P.bl, tol = 0.02;
+  out.push(bl < -tol ? ok(false, `Merkezler ${fmt(Math.round(-bl * 100) / 100)} mm fazla yakın: dişler birbirine giriyor`)
+    : bl > P.a.m * 0.6 ? ok(false, `Merkezler ${fmt(Math.round(bl * 100) / 100)} mm fazla uzak: dişler kavramıyor`)
+    : bl < clr - 0.05 ? warn(`Mesafe doğru ama baskı boşluğu az (${fmt(Math.round(bl * 100) / 100)} mm). Baskıda sıkı gelebilir`)
+    : ok(true, `Merkez mesafesi ${fmt(Math.round(P.dist * 100) / 100)} mm (olması gereken ${fmt(P.ideal)} + ${fmt(Math.round(bl * 100) / 100)} boşluk)`));
+  const ph = Math.abs(P.del) / Math.PI;
+  if (bl > -P.a.m && bl < P.a.m) out.push(ph < 0.12 ? ok(true, 'Dişler karşılıklı oturuyor') : ok(false, 'Diş diş üstüne geliyor: hizalanmalı'));
+  if (E.sweep) out.push(E.sweep.bad ? ok(false, `Dönerken ${E.sweep.bad}/${E.sweep.n} konumda takılıyor`) : ok(true, `Dönerken ${E.sweep.n} konumda denendi, hiç takılmıyor`));
+  const allOk = P.sameM && P.dz > 0.05 && bl >= -tol && bl <= P.a.m * 0.6 && ph < 0.12 && (!E.sweep || !E.sweep.bad);
+  out.push(`<p class="gcsum ${allOk ? 'g-ok' : 'g-bad'}">${allOk ? 'Bu dişliler birlikte çalışır' : '<b>Doğru yere koy ve hizala</b> ile düzelt'}</p>`);
+  return out.join('');
+}
+async function gearSweep(E) {
+  const A = cur().find(b => b.id === E.id), Bd = cur().find(b => b.id === +E.other); if (!A || !Bd) return;
+  const P = gearPair(A, Bd); if (!P || !P.sameM) { toast('Önce modülleri eşitle'); return; }
+  setBusy(true); await waitPaint();
+  const N = 10, step = 360 / P.a.z / N; let bad = 0, vmax = 0;
+  for (let k = 0; k < N; k++) {
+    try {
+      const a = A.shape.clone().rotate(step * k, P.a.c, [0, 0, 1]), b = Bd.shape.clone().rotate(-step * k * P.a.z / P.b.z, P.b.c, [0, 0, 1]);
+      const v = R.measureVolume(a.intersect(b)); if (v > 0.03) { bad++; vmax = Math.max(vmax, v); } /* 0,03 mm³ altı çizim yuvarlamasıdır, baskıda fark edilmez */
+    } catch (e) { console.warn('dişli tarama', e); }
+    await waitPaint();
+  }
+  setBusy(false); E.sweep = { n: N, bad, vmax };
+  const r = $('#gcRep'); if (r && edit === E) r.innerHTML = gcHtml(E);
+  toast(bad ? 'Dönerken takılıyor · Doğru yere koy ve hizala ile düzelt' : 'Dönerken takılmıyor ✓', 2400);
 }
 /* Animasyon: dön, vida (dönerken diş adımı kadar ilerler), ileri-geri · oynatıcı çubuğu */
 let playing = false, playT0 = 0, pT = 0, pLast = 0, pSpeed = 1, pPaused = false, pvT0 = 0, animWas = false, scrubbing = false;
@@ -2415,7 +2509,7 @@ function resetAnim() { for (const [, g] of VIS) { g.matrixAutoUpdate = true; g.m
 $('#bPlay').addEventListener('click', () => setPlay(!playing));
 function spinRate(id, depth = 0) { /* derece/saniye */
   const a = animOf(id); if (!a || a.type !== 'spin' || depth > 6) return 0;
-  if (a.link != null && isGearId(id) && isGearId(a.link)) return -spinRate(a.link, depth + 1) * meta[a.link].gear.z / meta[id].gear.z;
+  if (a.link != null && isGearId(id) && isGearId(a.link)) return -spinRate(a.link, depth + 1) * gearOf(a.link).z / gearOf(id).z;
   return (a.rpm || 0) * 6;
 }
 function spinAxis(id, depth = 0) { const a = animOf(id); if (!a || depth > 6) return 'z'; return a.link != null && isGearId(id) ? spinAxis(a.link, depth + 1) : (a.ax || 'z'); }
@@ -2438,7 +2532,7 @@ function poseOf(b, a, t, g) {
   const pc = I ? new THREE.Vector3(...I.Pb) : c;
   if (a.type === 'spin') {
     let ang = (a === animOf(b.id) ? spinRate(b.id) : (a.rpm || 0) * 6) * t * Math.PI / 180;
-    if (a.half && isGearId(b.id)) ang += Math.PI / meta[b.id].gear.z;
+    if (a.half && isGearId(b.id)) ang += Math.PI / gearOf(b.id).z;
     _m1.makeTranslation(pc.x, pc.y, pc.z); _m2.makeRotationAxis(d, ang); _m3.makeTranslation(-pc.x, -pc.y, -pc.z); M.copy(_m1).multiply(_m2).multiply(_m3);
   } else if (a.type === 'screw') {
     const P = screwPlan(a), s = screwS(P, t), sg = a.dir === 'in' ? 1 : -1, ang = sg * 2 * Math.PI * P.revs * s, off = sg * P.tr * s;
@@ -2522,7 +2616,7 @@ function opName(op) {
     case 'scale': return `Ölçekle ×${fmt(op.f)} · ${B(op.id)}`;
     case 'shell': return `Kabuk ${fmt(op.th)} mm · ${B(op.id)}`;
     case 'hole': return `Delik ${H} · ${B(op.id)}`;
-    case 'xform': return op.lbl === 'gz' ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)}` : op.lbl === 'copy' ? `Kopyala ${op.rot ? '+ döndür' : '+ taşı'} · ${B(op.id)}` : `Oturt · ${B(op.id)}`;
+    case 'xform': return op.lbl === 'gear' ? `Dişliyi yerleştir · ${B(op.id)}` : op.lbl === 'gz' ? `${op.rot ? 'Döndür ' + fmt(op.rot.a) + '°' : 'Taşı'} · ${B(op.id)}` : op.lbl === 'copy' ? `Kopyala ${op.rot ? '+ döndür' : '+ taşı'} · ${B(op.id)}` : `Oturt · ${B(op.id)}`;
     case 'text': return `Yazı "${op.txt}" · ${op.mode === 'eng' ? 'kazındı' : 'kabartıldı'}`;
     case 'pipe': return `Boru Ø${fmt(op.d)}${op.di > 0 ? '/' + fmt(op.di) : ''} mm`;
     case 'loft': return `Geçiş ${fmt(op.bs)} → ${fmt(op.ts)} mm`;
@@ -2650,7 +2744,7 @@ const HELP = [
   { id: 'hole', t: 'Delik ve vida dişi', d: 'M2–M10, gerçek diş', g: 'tap', demo: 'hole', s: ['Soldan <b>Delik</b> aracını seç ya da bir yüzeye dokunup <b>Delik aç</b>.', 'Vida boyunu (M3, M6…) ve tipini seç: <b>Vida dişli</b> gerçek diş açar; Geçiş, Gömme, Havşa, Kılavuz, Insert.', 'Baskıda vida sıkı gelirse <b>Diş boşluğu</b>nu artır.', 'M2–M3 dişler normal yazıcıda zor çıkar; bu boylarda Insert ya da Kılavuz daha iyi.'] },
   { id: 'bolt', t: 'Cıvata, somun, dişli', d: 'Hazır makine parçaları', g: 'tap', s: ['<b>+</b> düğmesinden <b>Cıvata</b>: cıvata, somun ya da saplama; boy ve boyut seç.', '<b>Dişli</b>: diş sayısı ve modül ver. İki dişliyi <b>Hareket</b> menüsünde birbirine bağlayabilirsin.'] },
   { id: 'mate', t: 'Parçaları birleştirme', d: 'Yüzeye oturt, eş merkezli', g: 'tap', s: ['<b>Yüzeye oturt:</b> parçanın yüzeyine dokun → Yüzeye oturt → diğer parçanın yüzeyine dokun.', '<b>Eş merkezli:</b> milin yuvarlak kenarına iki kez dokun → Eş merkez → deliğin kenarına dokun.', 'Sonra gerekirse <b>Taşı</b> ile içeri kaydır.'] },
-  { id: 'motion', t: 'Hareket ve animasyon', d: 'Mekanizmayı çalıştır', g: 'tap', s: ['Parçaya iki kez dokun → <b>Hareket</b>: Dön, <b>Vida</b> ya da İleri-geri. Form açıkken parça önizlemede oynar.', '<b>Vida:</b> cıvata kendi ekseninde dönerken her turda diş adımı kadar ilerler. <b>Sök</b> dışarı çıkarır, <b>Tak</b> içeri sokar; cıvatalarda adım kendiliğinden gelir.', 'Dişlileri <b>Bu dişliyle çalışsın</b> ile bağla; <b>Kavrama konumuna getir</b> doğru mesafeye koyar.', '✓ ile kaydedince oynatılır. Alttaki çubukta duraklat, zaman çizelgesini sürükle, hızı 0,25×–2× arası seç.'] },
+  { id: 'motion', t: 'Hareket ve animasyon', d: 'Mekanizmayı çalıştır', g: 'tap', s: ['Parçaya iki kez dokun → <b>Hareket</b>: Dön, <b>Vida</b> ya da İleri-geri. Form açıkken parça önizlemede oynar.', '<b>Vida:</b> cıvata kendi ekseninde dönerken her turda diş adımı kadar ilerler. <b>Sök</b> dışarı çıkarır, <b>Tak</b> içeri sokar; cıvatalarda adım kendiliğinden gelir.', '<b>Dişli kontrolü:</b> dişliye iki kez dokun → <b>Dişli kontrolü</b>. Modül, yükseklik, merkez mesafesi ve diş hizası kontrol edilir. <b>Doğru yere koy ve hizala</b> dişliyi baskı boşluğuyla doğru yere koyar, <b>Dönerek kontrol et</b> dişlileri döndürüp takılma arar, <b>Birlikte çalıştır</b> ikisini doğru oranda döndürür.', 'Dişlileri <b>Bu dişliyle çalışsın</b> ile bağla; kavrama mesafesindeki dişli kendiliğinden seçilir.', '✓ ile kaydedince oynatılır. Alttaki çubukta duraklat, zaman çizelgesini sürükle, hızı 0,25×–2× arası seç.'] },
   { id: 'measure', t: 'Ölçüm, kesit, çakışma', d: 'Kontrol araçları', g: 'tap', s: ['<b>Ölç</b> aracı: iki noktaya dokun. Köşeleri yakalar, yuvarlak kenarın çapını söyler.', 'Küp düğmesi → <b>Kesit görünümü</b>: parçayı ortadan keserek içini gör.', 'Menü → <b>Çakışma kontrolü</b>: iç içe giren parçaları kırmızı gösterir.'] },
   { id: 'history', t: 'Geçmiş ve proje', d: 'Eski ölçüyü değiştir', g: 'tap', s: ['Menü → <b>Geçmiş</b>: yaptığın tüm adımlar. Birine dokun, ölçüsünü değiştir; sonrası kendiliğinden güncellenir.', 'Menü → <b>Projeyi dosyaya kaydet / aç</b>: tasarımını sakla ve paylaş.', 'Proje cihazda kendiliğinden saklanır; geri al / ileri al üst çubukta.'] },
   { id: 'export', t: '3D yazıcıya gönder', d: 'STL / STEP', g: 'tap', s: ['Küp menüsünden <b>yazıcı tablanı</b> seç (Snapmaker U1 hazır). Sığmayan parça kırmızı uyarı verir.', 'İndir düğmesi → <b>3MF (çok renkli)</b>: parçalara verdiğin renkler ayrı parça ve ayrı filament olarak gelir (renkleri katman düğmesinden ver).', 'Dilimleyicin renkleri almazsa <b>Renklere ayrı STL (ZIP)</b>: her renk ayrı dosya; hepsini birlikte açıp “tek parça” olarak yükle.', '<b>STL (tek renk)</b>: tüm model tek dosyada.', '<b>STEP</b>: başka CAD programlarında açmak için.'] },
@@ -3031,7 +3125,11 @@ const FORMS = {
     { k: 'back', l: 'Sonra geri gelsin (sürekli tekrar)', chk: 1, wide: 1, show: E => E.mt === 'screw' },
     { k: 'half', l: 'Yarım diş kaydır (dişler çakışırsa)', chk: 1, wide: 1, show: E => E.mt === 'spin' && E.link },
     { k: 'dist', l: 'Mesafe', u: 'mm', step: 1, show: E => E.mt === 'slide' }, { k: 'per', l: 'Bir gidiş-dönüş', u: 'sn', step: 0.5, show: E => E.mt === 'slide' }],
-    extra: E => E.mt === 'spin' && E.link ? '<div class="chips"><button class="btn" data-a="gearplace">Kavrama konumuna getir</button></div>' : '' }
+    extra: E => E.mt === 'spin' && E.link ? '<div class="chips"><button class="btn" data-a="gearplace">Kavrama konumuna getir</button><button class="btn" data-a="gearchk">Dişli kontrolü</button></div>' : '' },
+  gearchk: { t: 'Dişli kontrolü', h: () => 'İki dişli birlikte çalışır mı?', f: [
+    { k: 'other', l: 'Hangi dişliyle', seg: E => otherGears(E.id).map(b => [String(b.id), bodyName(b.id)]), wide: 1 },
+    { k: 'clr', l: 'Baskı boşluğu (dişler arası)', u: 'mm', step: 0.05 }],
+    extra: E => `<div id="gcRep" class="gcrep">${gcHtml(E)}</div><div class="chips gcb"><button class="btn" data-a="gc-place">Doğru yere koy ve hizala</button><button class="btn" data-a="gc-sweep">Dönerek kontrol et</button><button class="btn" data-a="gc-run">Birlikte çalıştır</button></div>` }
 };
 function formHtml(E, noHead) {
   const F = FORMS[E.type];
@@ -3077,7 +3175,7 @@ function renderPanel() {
   } else if (!edit && sel && sel.k === 'multi') {
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
     top = T(`${sel.ids.length} parça seçili`, sel.ids.map(i => esc(bodyName(i))).join(', ')) + tile('mm-sel', 'body', multiMode ? 'Çoklu seçim açık' : 'Çoklu seçim', multiMode ? 'on' : '');
-    bot = `<div class="qhead"><span>${multiMode ? 'Eklemek ya da çıkarmak için parçalara dokun' : 'Shift basılıyken parçalara tıklayarak ekle / çıkar'}</span><button data-a="mm-x">Bırak</button></div><div class="qgrid">${q('mm-move', 'move', 'Taşı', 'pri')}${q('mm-copy', 'copy', 'Kopyala')}${q('mm-fuse', 'fuse', 'Birleştir')}${q('mm-del', 'del', 'Sil', 'del')}${q('mm-color', 'color', 'Renk')}${q('mm-hide', 'hide', 'Gizle')}${q('mm-clash', 'mate', 'Çakışma')}${q('mm-x', 'x', 'Bırak')}</div>`;
+    bot = `<div class="qhead"><span>${multiMode ? 'Eklemek ya da çıkarmak için parçalara dokun' : 'Shift basılıyken parçalara tıklayarak ekle / çıkar'}</span><button data-a="mm-x">Bırak</button></div><div class="qgrid">${q('mm-move', 'move', 'Taşı', 'pri')}${q('mm-copy', 'copy', 'Kopyala')}${q('mm-fuse', 'fuse', 'Birleştir')}${q('mm-del', 'del', 'Sil', 'del')}${q('mm-color', 'color', 'Renk')}${q('mm-hide', 'hide', 'Gizle')}${sel.ids.length === 2 && sel.ids.every(isGearId) ? q('mm-gear', 'mate', 'Dişli kontrolü') : ''}${q('mm-clash', 'mate', 'Çakışma')}${q('mm-x', 'x', 'Bırak')}</div>`;
   } else if (!edit && sel && sel.k === 'sketch') {
     top = T(esc(bodyName(sel.id)), bodyInfoTxt(sel.id)) + tile('cancel', 'x', 'Bırak');
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
@@ -3086,7 +3184,7 @@ function renderPanel() {
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
     const bI = boltInfo(cur().find(b => b.id === sel.id));
     top = T(esc(bodyName(sel.id)), bodyInfoTxt(sel.id)) + (bI && bI.hasHead ? tile('b-insert', 'mate', 'Deliğe sok', 'pri') : '') + (sel.k === 'face' ? tile('f-pat', 'pattern', 'Desen', 'pri') : '') + tile('fuse', 'fuse', 'Birleştir') + tile('cut', 'cut', 'Çıkar') + tile('intersect', 'intersect', 'Kesiştir');
-    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('iso', 'look', 'Yalnız göster')}${q('motion', 'motion', 'Hareket')}</div>`;
+    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('iso', 'look', 'Yalnız göster')}${q('motion', 'motion', 'Hareket')}${isGearId(sel.id) && otherGears(sel.id).length ? q('gearchk', 'mate', 'Dişli kontrolü') : ''}</div>`;
   } else if (!edit) {
     const H = { text: ['Yazı', 'Yazının ortası olacak yere dokun'], free: ['Kalemle çiz', 'Şekli elle çiz, düzeltilir'], rect: ['Dikdörtgen', 'Köşeden köşeye sürükle'], circle: ['Daire', 'Merkezden dışa sürükle'], ngon: ['Çokgen', 'Merkezden köşeye sürükle'], slot: ['Kanal', 'Köşeden köşeye sürükle · uçlar yuvarlak olur'], line: ['Çizgi', 'Nokta nokta dokun'], hole: ['Delik', 'Yüzeye dokun'], screw: ['Vidala', 'Deliğin ağzına dokun; uygun cıvata yerleşir'], tex: ['Desen', 'Desen işlenecek yüzeye dokun'], bool: ['Birleştir · Çıkar · Kesiştir', 'İlk parçaya dokun'], split: ['Ayır', 'İkiye ayrılacak parçaya dokun'], mate: ['Birbirine geçir', 'Taşınacak parçanın yüzeyine ya da delik ağzına dokun'] }[tool];
     if (H) top = T(H[0], H[1]) + (tool === 'ngon' ? [[3, 'tri'], [5, 'hex'], [6, 'hex'], [8, 'oct']].map(([n, ic]) => tile('ng-' + n, ic, n + ' kenar', ngonSides === n ? 'on' : '')).join('') : '') + tile('help-' + tool, 'help', 'Nasıl?');
@@ -3142,8 +3240,8 @@ function updRail() {
   const key = sel.k + ':' + (sel.id != null ? sel.id : sel.ids.join(',')) + ':' + multiMode;
   if (rc.dataset.key === key) return; rc.dataset.key = key;
   rc.innerHTML = sel.k === 'multi'
-    ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-iso', 'look', 'Yalnız bunları göster') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
-    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('iso', 'look', 'Yalnız bunu göster', 'I') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
+    ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-iso', 'look', 'Yalnız bunları göster') + (sel.ids.length === 2 && sel.ids.every(isGearId) ? it('mm-gear', 'mate', 'Dişli kontrolü') : '') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
+    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + (isGearId(sel.id) && otherGears(sel.id).length ? it('gearchk', 'mate', 'Dişli kontrolü') : '') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('iso', 'look', 'Yalnız bunu göster', 'I') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
   rc.querySelectorAll('[data-ra]').forEach(b => b.addEventListener('click', () => act(b.dataset.ra)));
 }
 /* Klavye açılınca ekran küçülür: paneli yeniden çizmek kutuyu silip klavyeyi kapatıyordu. Yalnız geniş/dar düzen değişince ve yazı kutusu odakta değilken yeniden çiz */
@@ -3287,14 +3385,30 @@ function act(a) {
   const id = (sel && sel.id != null) ? sel.id : (E0 && E0.id); if (id == null) return;
   const b = cur().find(b => b.id === id); if (!b) return;
   const B = bbC(b.shape);
-  if (a === 'gearplace') { gearPlace(E0); return; }
+  if (a === 'gearchk' || a === 'mm-gear') {
+    let A, Bid;
+    if (a === 'mm-gear' && sel && sel.k === 'multi') [A, Bid] = sel.ids;
+    else { A = E0 && E0.type === 'motion' ? E0.id : sel && sel.id; Bid = E0 && E0.type === 'motion' && E0.link ? +E0.link : meshPartner(A); if (Bid == null) { const o = otherGears(A); if (o.length) { const c = bbC(cur().find(b => b.id === A).shape).c; o.sort((x, y) => { const p = bbC(x.shape).c, q = bbC(y.shape).c; return Math.hypot(p[0] - c[0], p[1] - c[1]) - Math.hypot(q[0] - c[0], q[1] - c[1]); }); Bid = o[0].id; } } }
+    if (A == null || Bid == null) { toast('Kontrol için ikinci bir dişli gerekli'); return; }
+    if (playing) setPlay(false);
+    startBodyEdit({ type: 'gearchk', id: A, other: String(Bid), clr: 0.2, sweep: null }); return;
+  }
+  if (a === 'gc-place' && E0 && E0.type === 'gearchk') { gearPlace(null, E0.id, +E0.other, +E0.clr || 0).then(ok => { edit = E0; sel = null; E0.sweep = null; renderPanel(); if (ok) toast('Doğru mesafeye kondu ve dişler hizalandı'); }); return; }
+  if (a === 'gc-sweep' && E0 && E0.type === 'gearchk') { gearSweep(E0); return; }
+  if (a === 'gc-run' && E0 && E0.type === 'gearchk') {
+    const A = E0.id, Bid = +E0.other, ma = meta[A] = meta[A] || {}, mb = meta[Bid] = meta[Bid] || {};
+    if (!ma.anim || ma.anim.type !== 'spin' || ma.anim.link != null) ma.anim = { type: 'spin', ax: 'z', rpm: 10, link: null };
+    mb.anim = { type: 'spin', ax: 'z', rpm: 0, link: A };
+    saveMeta(); edit = null; sel = null; renderPanel(); setPlay(true); toast('Dişliler birlikte dönüyor · yavaş izlemek için 0,25×', 2600); return;
+  }
+  if (a === 'gearplace') { gearPlace(E0).then(ok => { if (ok) { toast('Dişliler kavrama konumunda'); renderPanel(); } }); return; }
   if (a === 'mface') { if (!E0 || E0.type !== 'pushpull') return; showList(cur()); pendingMate = { mode: 'face', a: id, p: E0.p, n: E0.n }; edit = null; sel = null; rebuildHL(); renderPanel(); return; }
   if (a === 'mcircle') { const ci = sel && sel.k === 'edges' && edgeCircle(id, sel.list[0].ei); if (!ci) return; showList(cur()); pendingMate = { mode: 'circle', a: id, c: ci.c, ax: ci.ax }; edit = null; sel = null; rebuildHL(); renderPanel(); return; }
   if (a === 'motion') {
     const an = (meta[id] && meta[id].anim) || {}, b = cur().find(b => b.id === id), I = partAxisOf(b), isBolt = !!(boltOpOf(id) || (I && I.hasHead && !isGearId(id)));
     const mt = an.type || (isBolt ? 'screw' : 'spin');
     if (playing) setPlay(false);
-    return startBodyEdit({ type: 'motion', id, mt, ax: an.ax || (isBolt ? 'part' : 'z'), rpm: an.rpm != null ? an.rpm : (mt === 'screw' ? Math.max(40, Math.min(120, Math.round((I ? I.len : 10) / pitchOf(b) * 10 / 10) * 10)) : 10), dist: an.dist != null ? an.dist : 20, per: an.per || 2, link: an.link != null ? String(an.link) : '', half: !!an.half,
+    return startBodyEdit({ type: 'motion', id, mt, ax: an.ax || (isBolt ? 'part' : 'z'), rpm: an.rpm != null ? an.rpm : (mt === 'screw' ? Math.max(40, Math.min(120, Math.round((I ? I.len : 10) / pitchOf(b) * 10 / 10) * 10)) : 10), dist: an.dist != null ? an.dist : 20, per: an.per || 2, link: an.link != null ? String(an.link) : (!an.type && isGearId(id) && meshPartner(id) != null ? String(meshPartner(id)) : ''), half: !!an.half,
       pitch: an.pitch || pitchOf(b), tr: an.tr != null ? an.tr : (I ? Math.max(1, Math.round(I.len)) : 10), dir: an.dir || 'out', back: an.back !== false });
   }
   if (a === 'e-fillet' || a === 'e-chamfer') {
