@@ -280,6 +280,9 @@ body:has(#player:not([hidden])) #panel{display:none}
 #fly button span{flex:1}
 #fly button kbd{font:800 10px/1 system-ui,sans-serif;color:var(--mute);background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:3px 5px}
 #fly button.on kbd{color:#fff;background:rgba(255,255,255,.2);border-color:transparent}
+#isoChip{position:absolute;left:50%;top:calc(70px + var(--sat));transform:translateX(-50%);z-index:24;height:34px;padding:0 14px;border-radius:999px;background:#14181d;color:#fff;font-size:12.5px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.25);animation:ctxIn .2s}
+#isoChip b{color:#ffb27a}
+body.hasctx #isoChip{top:calc(140px + var(--sat))}
 </style>
 </head>
 <body>
@@ -315,6 +318,8 @@ body:has(#player:not([hidden])) #panel{display:none}
   <div id="toolStore" hidden>
     <button data-tool="rect"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg>Dikdörtgen</button>
     <button data-tool="circle"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r=".6"/></svg>Daire</button>
+    <button data-tool="ngon"><svg viewBox="0 0 24 24"><path d="M12 3.5l7.4 4.25v8.5L12 20.5l-7.4-4.25v-8.5z"/></svg>Çokgen</button>
+    <button data-tool="slot"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><circle cx="6.5" cy="12" r=".6"/><circle cx="17.5" cy="12" r=".6"/></svg>Kanal</button>
     <button data-tool="line"><svg viewBox="0 0 24 24"><path d="M4 18L9 6l6 9 5-7"/><circle cx="4" cy="18" r="1.4"/><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="15" r="1.4"/><circle cx="20" cy="8" r="1.4"/></svg>Çizgi</button>
     <button data-tool="free"><svg viewBox="0 0 24 24"><path d="M3 19c3-1 4-6 7-6s2 5 5 5 4-4 6-6"/><path d="M15 4l5 5-2 2-5-5z"/></svg>Kalemle çiz</button>
     <button data-tool="text"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>Yazı</button>
@@ -354,6 +359,7 @@ body:has(#player:not([hidden])) #panel{display:none}
   <div id="dimsBox" hidden></div>
   <div id="dim" hidden></div>
   <button id="gzCopy" hidden aria-label="Kopyalayarak taşı / döndür">Kopyala</button>
+  <button id="isoChip" hidden>Yalnız seçili gösteriliyor · <b>Hepsini göster</b></button>
   <div id="toast" role="status"></div>
   <div id="pop" class="card" hidden></div>
   <div id="modal" class="veil" hidden></div>
@@ -369,7 +375,7 @@ body:has(#player:not([hidden])) #panel{display:none}
       <p id="lmsg">CAD motoru yükleniyor…</p>
       <div class="lbar" id="lbar"><i></i></div>
       <p style="font-size:13px">İnternet gerekmez, motor uygulamanın içinde.</p>
-      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.9.4</p>
+      <p style="font-size:12px;margin-top:22px">by Aydın SÖĞÜT · sürüm 2.10</p>
       <div id="lerr" hidden><button class="btn pri" id="bRetry" style="margin-top:12px">Tekrar dene</button></div>
     </div>
   </div>
@@ -499,7 +505,8 @@ function refreshMats() {
 const KEYM = 'sogutcad.v1.meta';
 function saveMeta() { try { localStorage.setItem(KEYM, JSON.stringify(meta)); } catch (e) {} }
 try { meta = JSON.parse(localStorage.getItem(KEYM) || '{}') || {}; } catch (e) { meta = {}; }
-const isHidden = id => !!(meta[id] && meta[id].hidden);
+let isoIds = null;
+const isHidden = id => !!(meta[id] && meta[id].hidden) || !!(isoIds && !isoIds.has(id));
 const isSk = b => !!(b && b.skd);
 const isSkId = id => isSk(cur().find(b => b.id === id));
 const bodyName = id => (meta[id] && meta[id].name) || ((isSkId(id) ? 'Çizim ' : 'Gövde ') + id);
@@ -1973,6 +1980,8 @@ function localHitRaw(pl, x, y) {
 function toWorld(pl, u, v, eps = 0) { const B = basisOf(pl); return V3(pl.o).addScaledVector(B.X, u).addScaledVector(B.Y, v).addScaledVector(B.N, eps); }
 function setLine(obj, pts) { obj.geometry.dispose(); obj.geometry = new THREE.BufferGeometry().setFromPoints(pts); obj.visible = pts.length > 0; }
 
+const SKT = ['rect', 'circle', 'ngon', 'slot'];
+let ngonSides = 6;
 function startSketch(x, y) {
   rect = cv.getBoundingClientRect();
   commitPending();
@@ -1987,6 +1996,8 @@ function moveSketch(x, y) {
 function draftParams(d) {
   const base = { o: d.pl.o, n: d.pl.n, xd: d.pl.xd, target: d.pl.target, w: 0, l: 0, r: 0 };
   if (d.k === 'rect') return Object.assign(base, { k: 'rect', cx: (d.a[0] + d.b[0]) / 2, cy: (d.a[1] + d.b[1]) / 2, w: Math.abs(d.b[0] - d.a[0]), l: Math.abs(d.b[1] - d.a[1]) });
+  if (d.k === 'slot') { const w = Math.abs(d.b[0] - d.a[0]), l = Math.abs(d.b[1] - d.a[1]); return Object.assign(base, { k: 'rect', cx: (d.a[0] + d.b[0]) / 2, cy: (d.a[1] + d.b[1]) / 2, w, l, rr: Math.min(w, l) / 2 }); }
+  if (d.k === 'ngon') return Object.assign(base, { k: 'circle', cx: d.a[0], cy: d.a[1], r: snap(Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1])), sides: ngonSides });
   return Object.assign(base, { k: 'circle', cx: d.a[0], cy: d.a[1], r: snap(Math.hypot(d.b[0] - d.a[0], d.b[1] - d.a[1])) });
 }
 function skCenter(s) {
@@ -2012,7 +2023,7 @@ function updDraft() { outline(draftParams(draft)); }
 function endSketch() {
   if (!draft || draft.k === 'poly') return;
   const s = draftParams(draft); draft = null;
-  if ((s.k === 'rect' && (s.w < 0.5 || s.l < 0.5)) || (s.k === 'circle' && s.r < 0.5)) { clearDraft(); toast(tool === 'rect' ? 'Çizmek için köşeden köşeye sürükle' : 'Çizmek için merkezden dışa sürükle'); return; }
+  if ((s.k === 'rect' && (s.w < 0.5 || s.l < 0.5)) || (s.k === 'circle' && s.r < 0.5)) { clearDraft(); toast(tool === 'rect' || tool === 'slot' ? 'Çizmek için köşeden köşeye sürükle' : 'Çizmek için merkezden dışa sürükle'); return; }
   sketchDone(s);
 }
 /* Kapanan çizim katıya dönmez: çizim olarak kalır; Yükselt / Döndür kullanıcıya bırakılır */
@@ -2627,7 +2638,7 @@ const HELP = [
   { id: 'sketch', t: 'Çizim', d: 'Dikdörtgen, daire, çizgi', g: 'drag', s: ['Soldan <b>Dikdörtgen</b> ya da <b>Daire</b> seç, zemine veya bir yüzeye <b>sürükle</b>.', '<b>Çizgi</b> aracında nokta nokta dokun; ilk noktaya dönünce şekil kapanır. Yatay ve dikey çizgiler kendiliğinden düzelir.', 'Üst şeritten şekli değiştir: yuvarlak köşe, oval, altıgen…', 'Alttaki kutulara tam ölçü yazabilirsin.', 'Bir parçanın yüzeyine çizersen: dışarı çekince <b>ekler</b>, içeri itince <b>oyar</b>.'] },
   { id: 'push', t: 'İt / çek', d: 'Yüzeyleri uzat, içeri göm', g: 'up', demo: 'push', s: ['Bir yüzeye <b>bir kez dokun</b>, turuncu ok çıkar.', 'Oku <b>sürükle</b> ya da alttaki kutuya mesafe yaz.', '<b>✓</b> ile onayla. Eksi değer yüzeyi içeri iter.'] },
   { id: 'edge', t: 'Kenar yuvarlatma ve pah', d: 'Kenara iki kez dokun', g: 'dbl', demo: 'fillet', s: ['Kenara <b>iki kez dokun</b>, kenar maviye döner ve kenar menüsü açılır.', 'Başka kenarlara <b>tek dokunuşla</b> ekle. <b>Bağlı kenar</b> düğmesi birbirine bağlı kenarları tek seferde seçer.', '<b>Yuvarlat</b> ya da <b>Pah kır</b> seç, ölçüyü ver, <b>✓</b>.', 'Bir yüzeyin tüm kenarları için: yüzeye dokun → <b>Kenar yuvarlat</b>.'] },
-  { id: 'part', t: 'Parça işlemleri', d: 'Taşı, döndür, ayna, dizi', g: 'dbl', s: ['Parçaya <b>iki kez dokun</b> (kenardan uzakta), parça seçilir.', 'Seçili parçanın ortasında renkli tutamak çıkar: <b>okları çek</b> o yönde taşır, <b>yayları çek</b> o eksende döndürür (15°lere yapışır). Altındaki <b>Kopyala</b> açıksa çektiğinde kopyası oluşur.', 'Bilgisayarda: M taşı, R döndür, S ölçekle, H gizle, K hareket, Ctrl+D kopyala, Del sil, Esc bırak. Hiçbir şey seçili değilken L çizgi, R dikdörtgen, C daire, T yazı, P kalem.', 'Üst şeritte: Taşı, Döndür, Ayna, Dizi, Ölçekle, Kopyala, Birleştir, Çıkar, Kesiştir, Hareket, Gizle, Sil.', '<b>Taşı</b> modunda renkli okları sürükle: kırmızı X, yeşil Y, mavi Z.', 'Tüm parçalar üstteki <b>katman</b> düğmesinde; renk ver, gizle, seç.'] },
+  { id: 'part', t: 'Parça işlemleri', d: 'Taşı, döndür, ayna, dizi', g: 'dbl', s: ['Parçaya <b>iki kez dokun</b> (kenardan uzakta), parça seçilir.', 'Seçili parçanın ortasında renkli tutamak çıkar: <b>okları çek</b> o yönde taşır, <b>yayları çek</b> o eksende döndürür (15°lere yapışır). Altındaki <b>Kopyala</b> açıksa çektiğinde kopyası oluşur.', '<b>Yalnız göster:</b> seçili parça dışındakileri geçici olarak gizler; üstteki <b>Hepsini göster</b> ile geri gelir.', 'Bilgisayarda: M taşı, R döndür, S ölçekle, H gizle, I yalnız göster, K hareket, Ctrl+D kopyala, Del sil, Esc bırak. Hiçbir şey seçili değilken L çizgi, R dikdörtgen, C daire, G çokgen, O kanal, T yazı, P kalem.', 'Üst şeritte: Taşı, Döndür, Ayna, Dizi, Ölçekle, Kopyala, Birleştir, Çıkar, Kesiştir, Hareket, Gizle, Sil.', '<b>Taşı</b> modunda renkli okları sürükle: kırmızı X, yeşil Y, mavi Z.', 'Tüm parçalar üstteki <b>katman</b> düğmesinde; renk ver, gizle, seç.'] },
   { id: 'hole', t: 'Delik ve vida dişi', d: 'M2–M10, gerçek diş', g: 'tap', demo: 'hole', s: ['Soldan <b>Delik</b> aracını seç ya da bir yüzeye dokunup <b>Delik aç</b>.', 'Vida boyunu (M3, M6…) ve tipini seç: <b>Vida dişli</b> gerçek diş açar; Geçiş, Gömme, Havşa, Kılavuz, Insert.', 'Baskıda vida sıkı gelirse <b>Diş boşluğu</b>nu artır.', 'M2–M3 dişler normal yazıcıda zor çıkar; bu boylarda Insert ya da Kılavuz daha iyi.'] },
   { id: 'bolt', t: 'Cıvata, somun, dişli', d: 'Hazır makine parçaları', g: 'tap', s: ['<b>+</b> düğmesinden <b>Cıvata</b>: cıvata, somun ya da saplama; boy ve boyut seç.', '<b>Dişli</b>: diş sayısı ve modül ver. İki dişliyi <b>Hareket</b> menüsünde birbirine bağlayabilirsin.'] },
   { id: 'mate', t: 'Parçaları birleştirme', d: 'Yüzeye oturt, eş merkezli', g: 'tap', s: ['<b>Yüzeye oturt:</b> parçanın yüzeyine dokun → Yüzeye oturt → diğer parçanın yüzeyine dokun.', '<b>Eş merkezli:</b> milin yuvarlak kenarına iki kez dokun → Eş merkez → deliğin kenarına dokun.', 'Sonra gerekirse <b>Taşı</b> ile içeri kaydır.'] },
@@ -3067,10 +3078,10 @@ function renderPanel() {
     const q = (a, ic, l, c = '') => `<button class="${c}" data-a="${a}"><svg viewBox="0 0 24 24">${IC[ic]}</svg>${l}</button>`;
     const bI = boltInfo(cur().find(b => b.id === sel.id));
     top = T(esc(bodyName(sel.id)), bodyInfoTxt(sel.id)) + (bI && bI.hasHead ? tile('b-insert', 'mate', 'Deliğe sok', 'pri') : '') + (sel.k === 'face' ? tile('f-pat', 'pattern', 'Desen', 'pri') : '') + tile('fuse', 'fuse', 'Birleştir') + tile('cut', 'cut', 'Çıkar') + tile('intersect', 'intersect', 'Kesiştir');
-    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('motion', 'motion', 'Hareket')}</div>`;
+    bot = `<div class="qhead"><i class="sw" style="background:${hexCol(sel.id)}"></i><span>Parça kontrolü</span><button data-a="cancel">Bırak</button></div><div class="qgrid g5">${q('mm-sel', 'body', multiMode ? 'Çoklu: açık' : 'Çoklu seç', multiMode ? 'on' : '')}${q('move', 'move', 'Taşı', 'pri')}${q('rotate', 'rotate', 'Döndür')}${q('copy', 'copy', 'Kopyala')}${q('pattern', 'pattern', 'Dizi')}${q('del', 'del', 'Sil', 'del')}${q('mirror', 'mirror', 'Ayna')}${q('scale', 'scale', 'Ölçekle')}${q('b-color', 'color', 'Renk')}${q('b-hide', 'hide', 'Gizle')}${q('iso', 'look', 'Yalnız göster')}${q('motion', 'motion', 'Hareket')}</div>`;
   } else if (!edit) {
-    const H = { text: ['Yazı', 'Yazının ortası olacak yere dokun'], free: ['Kalemle çiz', 'Şekli elle çiz, düzeltilir'], rect: ['Dikdörtgen', 'Köşeden köşeye sürükle'], circle: ['Daire', 'Merkezden dışa sürükle'], line: ['Çizgi', 'Nokta nokta dokun'], hole: ['Delik', 'Yüzeye dokun'], screw: ['Vidala', 'Deliğin ağzına dokun; uygun cıvata yerleşir'], tex: ['Desen', 'Desen işlenecek yüzeye dokun'], bool: ['Birleştir · Çıkar · Kesiştir', 'İlk parçaya dokun'], split: ['Ayır', 'İkiye ayrılacak parçaya dokun'], mate: ['Birbirine geçir', 'Taşınacak parçanın yüzeyine ya da delik ağzına dokun'] }[tool];
-    if (H) top = T(H[0], H[1]) + tile('help-' + tool, 'help', 'Nasıl?');
+    const H = { text: ['Yazı', 'Yazının ortası olacak yere dokun'], free: ['Kalemle çiz', 'Şekli elle çiz, düzeltilir'], rect: ['Dikdörtgen', 'Köşeden köşeye sürükle'], circle: ['Daire', 'Merkezden dışa sürükle'], ngon: ['Çokgen', 'Merkezden köşeye sürükle'], slot: ['Kanal', 'Köşeden köşeye sürükle · uçlar yuvarlak olur'], line: ['Çizgi', 'Nokta nokta dokun'], hole: ['Delik', 'Yüzeye dokun'], screw: ['Vidala', 'Deliğin ağzına dokun; uygun cıvata yerleşir'], tex: ['Desen', 'Desen işlenecek yüzeye dokun'], bool: ['Birleştir · Çıkar · Kesiştir', 'İlk parçaya dokun'], split: ['Ayır', 'İkiye ayrılacak parçaya dokun'], mate: ['Birbirine geçir', 'Taşınacak parçanın yüzeyine ya da delik ağzına dokun'] }[tool];
+    if (H) top = T(H[0], H[1]) + (tool === 'ngon' ? [[3, 'tri'], [5, 'hex'], [6, 'hex'], [8, 'oct']].map(([n, ic]) => tile('ng-' + n, ic, n + ' kenar', ngonSides === n ? 'on' : '')).join('') : '') + tile('help-' + tool, 'help', 'Nasıl?');
     else if (tool === 'measure') {
       if (meas && meas.b) { const d = meas.b.clone().sub(meas.a); top = T(`${fmt(d.length())} mm`, `X ${fmt(Math.abs(d.x))} · Y ${fmt(Math.abs(d.y))} · Z ${fmt(Math.abs(d.z))}`) + tile('m-pin', 'pin', 'Sabitle', 'pri'); }
       else if (meas) top = T('İkinci noktaya dokun', meas.r ? `Ø ${fmt(meas.r * 2)} mm` : meas.ka) + (meas.r ? tile('m-pin', 'pin', 'Çapı sabitle') : '');
@@ -3123,11 +3134,13 @@ function updRail() {
   const key = sel.k + ':' + (sel.id != null ? sel.id : sel.ids.join(',')) + ':' + multiMode;
   if (rc.dataset.key === key) return; rc.dataset.key = key;
   rc.innerHTML = sel.k === 'multi'
-    ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
-    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
+    ? `<small>${sel.ids.length} parça</small>` + it('mm-x', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('mm-move', 'move', 'Taşı') + it('mm-copy', 'copy', 'Kopyala') + it('mm-fuse', 'fuse', 'Birleştir') + it('mm-color', 'color', 'Renk') + it('mm-hide', 'hide', 'Gizle') + it('mm-iso', 'look', 'Yalnız bunları göster') + it('mm-clash', 'mate', 'Çakışma') + '<hr>' + it('mm-del', 'del', 'Sil', 'Del', 'del')
+    : `<small>${esc(bodyName(sel.id))}</small>` + it('cancel', 'x', 'Seçimi bırak', 'Esc') + '<hr>' + it('move', 'move', 'Taşı (ölçüyle)', 'M') + it('rotate', 'rotate', 'Döndür (açıyla)', 'R') + it('scale', 'scale', 'Ölçekle', 'S') + it('pattern', 'pattern', 'Dizi') + it('mirror', 'mirror', 'Ayna') + it('copy', 'copy', 'Kopyala', 'Ctrl D') + it('motion', 'motion', 'Hareket', 'K') + it('b-color', 'color', 'Renk') + it('b-hide', 'hide', 'Gizle', 'H') + it('iso', 'look', 'Yalnız bunu göster', 'I') + it('mm-sel', 'body', multiMode ? 'Çoklu seç: açık' : 'Çoklu seç', 'Shift', multiMode ? 'on' : '') + '<hr>' + it('del', 'del', 'Sil', 'Del', 'del');
   rc.querySelectorAll('[data-ra]').forEach(b => b.addEventListener('click', () => act(b.dataset.ra)));
 }
 addEventListener('resize', () => { const rc = $('#railCtx'); if (rc) rc.dataset.key = ''; renderPanel(); });
+function updIso() { $('#isoChip').hidden = !isoIds; }
+$('#isoChip').addEventListener('click', () => act('iso-off'));
 $('#gzCopy').addEventListener('click', () => { gzCopy = !gzCopy; toast(gzCopy ? 'Kopyalama açık: çektiğinde kopyası oluşur' : 'Kopyalama kapalı', 1600); req(); });
 const fmtIn = v => String(Math.round((+v || 0) * 1000) / 1000);
 function setVal(v) {
@@ -3232,7 +3245,10 @@ function act(a) {
     sel = null; edit = { type: 'pipe', pts, arcs, o: pl.o, n: pl.n, xd: pl.xd, target: pl.target, d: 6, di: 0, cr: Math.max(1, Math.min(10, Math.floor(minSeg / 2.2))) };
     renderPanel(); schedulePreview(); return;
   }
-  if (a.startsWith('help-')) { openHelp({ text: 'text', free: 'pen', rect: 'sketch', circle: 'sketch', line: 'sketch', hole: 'hole', measure: 'measure', screw: 'tools2', tex: 'texture', bool: 'tools2', split: 'tools2', mate: 'tools2' }[a.slice(5)] || null); return; }
+  if (a.startsWith('ng-')) { ngonSides = +a.slice(3); renderPanel(); return; }
+  if (a === 'iso' || a === 'mm-iso') { const ids = sel && sel.k === 'multi' ? sel.ids : sel ? [sel.id] : []; if (!ids.length) return; isoIds = new Set(ids); clearSel(); showList(cur()); updIso(); return; }
+  if (a === 'iso-off') { isoIds = null; showList(cur()); updIso(); return; }
+  if (a.startsWith('help-')) { openHelp({ text: 'text', free: 'pen', rect: 'sketch', circle: 'sketch', ngon: 'sketch', slot: 'sketch', line: 'sketch', hole: 'hole', measure: 'measure', screw: 'tools2', tex: 'texture', bool: 'tools2', split: 'tools2', mate: 'tools2' }[a.slice(5)] || null); return; }
   if ((a === 'm-ext' || a === 'm-rev') && edit && edit.type === 'extrude') { edit.mode = a === 'm-rev' ? 'rev' : 'ext'; renderPanel(); schedulePreview(); return; }
   if (a === 'polyundo') { if (draft && draft.k === 'poly') { draft.pts.pop(); draft.arcs.length = Math.max(0, draft.pts.length - 1); if (!draft.pts.length) clearDraft(); else updPoly(); renderPanel(); } return; }
   if (a === 'polyarc') { if (draft && draft.k === 'poly') { draft.arcMode = !draft.arcMode; if (draft.cand) updCand(draft.cand.sx, draft.cand.sy); renderPanel(); } return; }
@@ -3328,7 +3344,7 @@ function act(a) {
 /* ---------------- Araçlar ---------------- */
 /* ---------------- Sol menü kategorileri ---------------- */
 const CATS = {
-  ciz: { name: 'Çiz', icon: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', tools: ['rect', 'circle', 'line', 'free', 'text'] },
+  ciz: { name: 'Çiz', icon: '<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>', tools: ['rect', 'circle', 'ngon', 'slot', 'line', 'free', 'text'] },
   ekle: { name: 'Ekle', icon: '<path d="M12 5v14M5 12h14"/>', prims: true },
   bic: { name: 'Biçim', icon: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>', tools: ['hole', 'tex', 'split', 'bool'] },
   mon: { name: 'Montaj', icon: '<path d="M8 3h8v3H8z"/><path d="M10 6v12l2 3 2-3V6"/><path d="M10 9l4 1.5M10 12l4 1.5M10 15l4 1.5"/>', tools: ['screw', 'mate'] },
@@ -3354,7 +3370,7 @@ function openFly(k) {
   const ic = svg => `<svg viewBox="0 0 24 24">${svg}</svg>`;
   let h = `<small>${C.name}</small>`;
   if (C.prims) h += [...document.querySelectorAll('#prims [data-prim]')].map(b => `<button data-fp="${b.dataset.prim}">${b.querySelector('svg').outerHTML}${b.textContent.trim()}</button>`).join('');
-  const KB = { line: 'L', rect: 'R', circle: 'C', text: 'T', free: 'P' };
+  const KB = { line: 'L', rect: 'R', circle: 'C', ngon: 'G', slot: 'O', text: 'T', free: 'P' };
   if (C.tools) h += C.tools.map(t => `<button data-ft="${t}" class="${tool === t ? 'on' : ''}">${ic(toolIcon(t))}<span>${toolName(t)}</span>${KB[t] && wideUI() ? `<kbd>${KB[t]}</kbd>` : ''}</button>`).join('');
   if (C.acts) h += '<hr>' + C.acts.map(([a, l, g]) => `<button data-fa="${a}">${ic(g)}${l}</button>`).join('');
   f.innerHTML = h; f.dataset.cat = k; f.hidden = false;
@@ -3673,7 +3689,7 @@ cv.addEventListener('pointerdown', e => {
   const drawPtr = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.button === 0) || (e.pointerType === 'touch' && !penSeen);
   if (tool === 'line' && drawPtr && startLinePlace(e.clientX, e.clientY)) { G = { k: 'lineplace' }; return; }
   if (tool === 'free' && drawPtr && startFree(e.clientX, e.clientY)) { G = { k: 'free' }; return; }
-  if ((tool === 'rect' || tool === 'circle') && drawPtr && startSketch(e.clientX, e.clientY)) { G = { k: 'draw' }; return; }
+  if (SKT.includes(tool) && drawPtr && startSketch(e.clientX, e.clientY)) { G = { k: 'draw' }; return; }
   G = { k: 'pend' };
 });
 cv.addEventListener('pointermove', e => {
@@ -3737,7 +3753,7 @@ window.addEventListener('keydown', e => {
   else if ((e.ctrlKey || e.metaKey) && k === 'd' && sel && sel.k === 'body' && !edit) { e.preventDefault(); act('copy'); }
   else if ((e.ctrlKey || e.metaKey) && e.shiftKey && k === 'a') { e.preventDefault(); clearSel(); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && !edit) {
-    const B = sel && sel.k === 'body', M = B ? { m: 'move', r: 'rotate', s: 'scale', h: 'b-hide', k: 'motion' } : { l: 'line', r: 'rect', c: 'circle', t: 'text', p: 'free' };
+    const B = sel && sel.k === 'body', M = B ? { m: 'move', r: 'rotate', s: 'scale', h: 'b-hide', k: 'motion', i: 'iso' } : { l: 'line', r: 'rect', c: 'circle', g: 'ngon', o: 'slot', t: 'text', p: 'free' };
     if (M[k]) { e.preventDefault(); if (B) act(M[k]); else setTool(M[k]); }
   }
 });
