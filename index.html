@@ -1675,18 +1675,27 @@ function setupCyl(b0, fi) {
   try { if (face.geomType !== 'CYLINDRE') return; const OC = RC.getOC(), ad = new OC.BRepAdaptor_Surface(face.wrapped, true), c = ad.Cylinder(), ax = c.Axis(), l = ax.Location(), d = ax.Direction();
     cy = { r: c.Radius(), o: new THREE.Vector3(l.X(), l.Y(), l.Z()), d: new THREE.Vector3(d.X(), d.Y(), d.Z()).normalize() }; ad.delete(); } catch (e) { return; }
   const mi = SH.get(b0).mi, g = mi.groups.find(q => q.f === fi), P = mi.pos, I = mi.idx;
-  if (!mi.eds.some(e => e.seam && e.adj.includes(fi))) return toast('Yarım silindir (yuvarlatma gibi) yüzeyinin ölçüsü sıradaki sürümde değişecek', 3500);
+  const full = mi.eds.some(e => e.seam && e.adj.includes(fi));
   let t0 = Infinity, t1 = -Infinity; const q = new THREE.Vector3();
   for (let t = g.start; t < g.start + g.count; t++) { q.set(P[I[t] * 3], P[I[t] * 3 + 1], P[I[t] * 3 + 2]); const s = q.sub(cy.o).dot(cy.d); t0 = Math.min(t0, s); t1 = Math.max(t1, s); }
   const hit = BSEL[0].p || faceInfo(b0, fi).ctr, base0 = cy.o.clone().addScaledVector(cy.d, hit.clone().sub(cy.o).dot(cy.d)), radial = hit.clone().sub(base0).normalize();
   // delik mi mil mi: yüzey normali eksene doğru bakıyorsa delik
   const j = I[g.start], vp = new THREE.Vector3(P[j * 3], P[j * 3 + 1], P[j * 3 + 2]), vn = mi.nor.length ? new THREE.Vector3(mi.nor[j * 3], mi.nor[j * 3 + 1], mi.nor[j * 3 + 2]) : (BSEL[0].n || new THREE.Vector3());
   const vr = vp.clone().sub(cy.o); vr.addScaledVector(cy.d, -vr.dot(cy.d)); const hole = vn.dot(vr) < 0;
-  const at = cy.o.clone().addScaledVector(cy.d, t0), H = t1 - t0, cyl = r => RC.makeCylinder(r, H, at.toArray(), cy.d.toArray()), eps = Math.max(.01, cy.r * .002);
-  ACT = { k: 'cyl', name: hole ? 'Delik çapı' : 'Mil çapı', base: base0.clone().addScaledVector(radial, cy.r), dir: radial, val: 0, F: [['V', 'Çap', 'mm']], cy, hole,
-    toField: v => 2 * (cy.r + v), fromField: x => x / 2 - cy.r,
+  const at = cy.o.clone().addScaledVector(cy.d, t0), H = t1 - t0, eps = Math.max(.01, cy.r * .002);
+  // yarım silindir (yuvarlatma, kavis): yüzeyin kapladığı açı aralığında halka dilimi
+  const e1 = planeBasis(cy.d).u, e2 = cy.d.clone().cross(e1); let a0 = 0, sw = TAU;
+  if (!full) { const A = []; for (let t = g.start; t < g.start + g.count; t++) { q.set(P[I[t] * 3], P[I[t] * 3 + 1], P[I[t] * 3 + 2]).sub(cy.o); A.push(Math.atan2(q.dot(e2), q.dot(e1))); }
+    A.sort((x, y) => x - y); let gap = A[0] + TAU - A[A.length - 1], gi = 0; for (let k = 1; k < A.length; k++) if (A[k] - A[k - 1] > gap) { gap = A[k] - A[k - 1]; gi = k; }
+    a0 = A[gi]; sw = TAU - gap; }
+  const sector = (ra, rb) => { const pl = new RC.Plane(at.toArray(), e1.toArray(), cy.d.toArray()), p = (r, a) => [r * Math.cos(a), r * Math.sin(a)], m = a0 + sw / 2;
+    return RC.draw(p(ra, a0)).threePointsArcTo(p(ra, a0 + sw), p(ra, m)).lineTo(p(rb, a0 + sw)).threePointsArcTo(p(rb, a0), p(rb, m)).close().sketchOnPlane(pl).extrude(H); };
+  const cyl = r => full ? RC.makeCylinder(r, H, at.toArray(), cy.d.toArray()) : null;
+  ACT = { k: 'cyl', name: full ? (hole ? 'Delik çapı' : 'Mil çapı') : 'Kavis yarıçapı', base: base0.clone().addScaledVector(radial, cy.r), dir: radial, val: 0, F: [[full ? 'V' : 'V', full ? 'Çap' : 'Yarıçap', 'mm']], cy, hole, full,
+    toField: v => (full ? 2 : 1) * (cy.r + v), fromField: x => x / (full ? 2 : 1) - cy.r,
     calc(v) { const nr = cy.r + v, s = shapeOf(bodyById(b0)); if (nr <= .01) throw new Error('çap sıfırdan büyük olmalı'); let r;
-      if (hole) r = v > 0 ? s.cut(cyl(nr)) : s.fuse(cyl(cy.r + eps).cut(cyl(nr)));
+      if (!full) r = hole ? (v > 0 ? s.cut(sector(cy.r - eps, nr)) : s.fuse(sector(nr, cy.r + eps))) : (v > 0 ? s.fuse(sector(cy.r - eps, nr)) : s.cut(sector(nr, cy.r + eps)));
+      else if (hole) r = v > 0 ? s.cut(cyl(nr)) : s.fuse(cyl(cy.r + eps).cut(cyl(nr)));
       else r = v > 0 ? s.fuse(cyl(nr)) : s.cut(cyl(cy.r + eps).cut(cyl(nr)));
       return { shape: r, target: b0, hide: [b0] }; },
     apply(r) { setBody(r.target, r.shape); } };
@@ -1805,7 +1814,7 @@ function arrowHead(x, y, dx, dy, sz) {
   ctx.fillStyle = '#3b7cff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.stroke(); ctx.fill();
 }
 function actLabel(v) {
-  if (ACT.k === 'cyl') return 'Ø' + fmt(2 * (ACT.cy.r + v), 1) + 'mm' + (ACT.bad && v ? ' · olmuyor' : '');
+  if (ACT.k === 'cyl') return (ACT.full ? 'Ø' + fmt(2 * (ACT.cy.r + v), 1) : 'R' + fmt(ACT.cy.r + v, 1)) + 'mm' + (ACT.bad && v ? ' · olmuyor' : '');
   const t = ACT.k === 'fillet' ? ((ACT.mode || (v < 0 ? 'Pah' : 'Yuvarlat')) === 'Pah' ? 'Pah ' : 'R') + fmt(Math.abs(v), 1) + 'mm' : fmt(v, 1) + 'mm';
   return ACT.bad && v ? t + ' · olmuyor' : t;
 }
@@ -2199,7 +2208,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.4.1 · by Aydın SÖĞÜT', run: () => toast('ascad 4.4.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.4.2 · by Aydın SÖĞÜT', run: () => toast('ascad 4.4.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
