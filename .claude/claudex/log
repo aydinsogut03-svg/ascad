@@ -46,3 +46,7 @@
 [2026-12-09T13:56:37Z] ERR trap at line 67; failing open
 [2026-12-09T14:04:10Z] Hook fired. Input bytes: 2358
 [2026-12-09T14:04:10Z] ERR trap at line 67; failing open
+[2026-12-09T14:19:38Z] Hook fired. Input bytes: 2443
+[2026-12-09T14:19:38Z] ERR trap at line 67; failing open
+[2026-12-09T14:43:12Z] Hook fired. Input bytes: 1689
+[2026-12-09T14:43:12Z] ERR trap at line 67; failing open
