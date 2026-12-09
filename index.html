@@ -1514,7 +1514,11 @@ function applySet() { gridMat.uniforms.axes.value = SET.axes ? 1 : 0; grid.visib
 function refreshUI() { if (!FLY) buildRails(); renderVals(); renderItems(); renderHist(); }
 
 /* ---------- dosya ---------- */
-function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+// Claude sayfası içinde dosya ancak platformun indirme izniyle verilebilir; dışarıda normal bağlantı
+let DLS = null; try { window.claude && window.claude.use && window.claude.use('downloads').then(d => DLS = d, () => {}); } catch (e) {}
+function download(name, blob) {
+  if (DLS) return DLS.save({ filename: name, data: blob }).then(() => {}, e => { if (e && e.code === 'declined') return; toast(e && e.code === 'rejected_extension' ? 'Bu dosya türü burada indirilemiyor · GitHub sayfasından aç: aydinsogut03-svg.github.io/ascad' : e && e.code === 'host_unavailable' ? 'Bu uygulama dosya kaydedemiyor · tarayıcıda aç' : 'İndirilemedi', 5000); });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 const safeName = () => (DOC.name || 'ascad').replace(/[\\/:*?"<>|]+/g, '_');
 function saveProject() { download(safeName() + '.ascad.json', new Blob([JSON.stringify({ ascad: 4, ...DOC })], { type: 'application/json' })); }
 function validDoc(o) { return o && Array.isArray(o.sketches) && o.sketches.every(s => s && Array.isArray(s.curves) && s.plane && Array.isArray(s.plane.u)); }
