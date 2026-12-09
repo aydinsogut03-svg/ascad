@@ -1672,7 +1672,8 @@ function setupAct() {
     const fIdx = BSEL[0].i;
     ACT = { k: 'push', name: 'Yüzey öteleme', base: fi.ctr, dir: fi.n, val: 0, F: [['V', 'Mesafe', 'mm']],
       calc(v) { const sh = shapeOf(bodyById(b0)); let r;
-        try { r = offsetFace(b0, fIdx, fi, v); } catch (e) { console.warn('gerçek öteleme olmadı, düz uzatma deneniyor', e); }
+        try { r = chainOffset(b0, fIdx, fi, v); } catch (e) { console.warn('yuvarlatmalı öteleme olmadı', e); }
+        if (!r) try { r = offsetFace(b0, fIdx, fi, v); } catch (e) { console.warn('gerçek öteleme olmadı, düz uzatma deneniyor', e); }
         if (!r || !okShape(r)) { const pr = RC.basicFaceExtrusion(sh.faces[fIdx], new RC.Vector(fi.n.clone().multiplyScalar(v).toArray())); r = v > 0 ? sh.fuse(pr) : sh.cut(pr); }
         return { shape: r, target: b0, hide: [b0] }; },
       apply(r) { setBody(r.target, r.shape); } };
@@ -1742,6 +1743,40 @@ function offsetFace(b0, fi, info, d) {
   R = R.intersect(RC.makeBox(bb[0].map(x => x - M), bb[1].map(x => x + M)));
   const sol = R.solids; if (sol.length > 1) { const box = new THREE.Box3(), keep = sol.filter(s => { const b = s.boundingBox.bounds; box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(dl + eps * 10); return box.intersectsBox(g.box); }); if (keep.length) R = keep.length === 1 ? keep[0] : RC.makeCompound(keep); }
   return d > 0 ? sh.fuse(R) : sh.cut(R);
+}
+// yüzün kenarları yuvarlatılmışsa (Shapr gibi) yuvarlatma da yüzle birlikte gitsin:
+// yuvarlatmaların altından kesilen "başlık" taşınır, aradaki boşluk kesitin uzatılmasıyla dolar (ya da kısalır)
+function chainOffset(b0, fi, info, d) {
+  const sh = shapeOf(bodyById(b0)), mi = SH.get(b0).mi, n = info.n.clone().normalize(), lv = info.ctr.dot(n);
+  const isPlane = j => { try { return sh.faces[j].geomType === 'PLANE'; } catch (_) { return false; } };
+  // yüzden teğet geçişlerle ulaşılan kavisli yüzeyler (düz yüzeyde durulur: yan duvarlar taşınmaz)
+  // dik duvar gibi kavisli yüzeyler (yan silindir, dikey köşe yuvarlatması) taşınmaz: normalleri yüze hep dik
+  const wall = j => { const g = mi.groups.find(x => x.f === j); if (!g || !mi.nor.length) return false; let m = 0;
+    for (let t = g.start; t < g.start + g.count; t++) { const k = mi.idx[t] * 3; m = Math.max(m, Math.abs(mi.nor[k] * n.x + mi.nor[k + 1] * n.y + mi.nor[k + 2] * n.z)); } return m < .05; };
+  const T = new Set(), Q = [fi];
+  while (Q.length) { const f = Q.pop(); for (const e of mi.eds) { if (!e.adj.includes(f) || e.seam || e.adj.length < 2) continue;
+    const j = e.adj.find(x => x !== f); if (j == null || j === fi || T.has(j) || isPlane(j) || wall(j)) continue;
+    const a1 = e.ns[e.adj.indexOf(f)], a2 = e.ns[e.adj.indexOf(j)]; if (!a1 || !a2 || Math.abs(a1.dot(a2)) < .97) continue;
+    T.add(j); Q.push(j); } }
+  if (!T.size) return null;
+  let lo = Infinity, hi = -Infinity; const P_ = mi.pos, I = mi.idx, q = new THREE.Vector3();
+  for (const g of mi.groups) if (T.has(g.f)) for (let t = g.start; t < g.start + g.count; t++) { const v = q.set(P_[I[t] * 3], P_[I[t] * 3 + 1], P_[I[t] * 3 + 2]).dot(n); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+  const h = lv - lo; if (!(h > 1e-3) || hi > lv + Math.max(1e-3, h * .02)) return null; // yuvarlatma yüzün altında değilse (iç köşe) bu yol değil
+  const P0 = lo - Math.max(.05, h * .05), S = Math.max(1e4, planeSize() * 20), { u } = planeBasis(n);
+  const o = info.ctr.clone().addScaledVector(n, P0 - lv), above = RC.drawRectangle(S, S).sketchOnPlane(new RC.Plane(o.toArray(), u.toArray(), n.toArray())).extrude(S);
+  const up = sh.intersect(above), parts = up.solids, box = new THREE.Box3();
+  const cap = parts.find(p => { const b = p.boundingBox.bounds; return box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(.01).containsPoint(info.ctr); });
+  if (!cap) return null;
+  // kesit: başlığın P0 düzlemindeki alt yüzleri
+  const bots = cap.faces.filter(f => { try { if (f.geomType !== 'PLANE') return false; const m = f.normalAt(), c = f.center; return new THREE.Vector3(m.x, m.y, m.z).dot(n) < -.999 && Math.abs(new THREE.Vector3(c.x, c.y, c.z).dot(n) - P0) < 1e-3; } catch (_) { return false; } });
+  if (!bots.length) return null; const A = bots.reduce((s, f) => s + RC.measureArea(f), 0);
+  let rest = sh.cut(above); for (const p of parts) if (p !== cap) rest = rest.fuse(p);
+  const mv = cap.translate(n.clone().multiplyScalar(d).toArray());
+  for (const f of bots) { const pr = RC.basicFaceExtrusion(f, new RC.Vector(n.clone().multiplyScalar(d).toArray())); rest = d > 0 ? rest.fuse(pr) : rest.cut(pr); }
+  let r = rest.fuse(mv); try { r = r.simplify(); } catch (_) {}
+  // yan duvarlar dik değilse kesit sabit kalmaz: hacim tutmazsa eski yönteme dön
+  const dV = RC.measureVolume(r) - RC.measureVolume(sh); if (Math.abs(dV - A * d) > Math.abs(A * d) * .01 + 1e-3) { console.warn('yuvarlatmalı öteleme hacmi tutmadı', dV, A * d); return null; }
+  return r;
 }
 // silindirik yüzey (delik ya da mil): oku dışa/içe çekerek çapı değiştir
 function setupCyl(b0, fi) {
@@ -2464,7 +2499,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.0 · by Aydın SÖĞÜT', run: () => toast('ascad 5.0 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.1 · by Aydın SÖĞÜT', run: () => toast('ascad 5.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
