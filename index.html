@@ -1203,10 +1203,19 @@ function abortGesture(g = G) { // ikinci parmak gelince yarım kalan işi geri a
 }
 
 /* araç hareketleri */
+// otomatik düzlemli boş çizimde ilk dokunuş düz bir yüzün üstündeyse çizim o yüze geçer (Shapr: her yüze doğrudan çiz)
+function sketchOnFirstTap(x, y) {
+  if (!ed || !ed.auto || ed.curves.length) return; ed.auto = false;
+  const h = RC && pickBody(x, y); if (!h || h.k !== 'face') return;
+  const f = faceInfo(h.b, h.i); if (!f.planar) return;
+  const n = f.n, u = Math.abs(n.z) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1).cross(n).normalize(), v = n.clone().cross(u), r = q => Math.round(q * 1e6) / 1e6;
+  ed.plane = { o: f.ctr.toArray().map(r), u: u.toArray().map(r), v: v.toArray().map(r) }; toast(ed.name + ' · dokunduğun yüzün üstünde', 2200); dirty();
+}
 function toolDown(x, y) {
   const t = TOOLS[T.id];
   if (T.id === 'measure') return;
   if (!ed) return;
+  sketchOnFirstTap(x, y);
   const q = scrToL(ed, x, y); if (!q) return;
   if (t.corner) { const k = findCorner(q); G.corner = k ? { k, pah: T.id === 'chamfer', tl: 0 } : null; T.corner = G.corner; return; }
   if (T.id === 'trim') { G.trimmed = trimNear(ed, q); G.lq = [x, y]; dirty(); return; }
@@ -2107,13 +2116,20 @@ function explodeBody(id) { const b = bodyById(id), sols = shapeOf(b).solids; if 
   b.brep = sols[0].serialize(); sols.slice(1).forEach((x, i) => { newBody(x, b.name + ' ' + (i + 2)); const nb = DOC.bodies[DOC.bodies.length - 1]; if (b.col) nb.col = b.col; if (b.fin) nb.fin = b.fin; });
   b.name += ' 1'; BSEL = []; commit('Katılara ayır'); }
 const nSolids = id => { const c = SH.get(id); if (!c || !c.shape) return 1; if (c.ns == null) { try { c.ns = c.shape.solids.length; } catch (_) { c.ns = 1; } } return c.ns; };
-// STEP'teki katı adları (MANIFOLD_SOLID_BREP('Kanca',...)), gösterim listesindeki sırayla
-async function stepNames(f) { try { const t = await f.text(), ent = new Map(); for (const m of t.matchAll(/^#(\d+)\s*=\s*([A-Z_]+)\s*\(\s*'([^']*)'/gm)) ent.set(m[1], [m[2], m[3]]);
-  const out = []; for (const m of t.matchAll(/(?:ADVANCED_BREP_SHAPE_REPRESENTATION|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|SHAPE_REPRESENTATION)\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)/g)) for (const r of m[1].matchAll(/#(\d+)/g)) { const e = ent.get(r[1]); if (e && /SOLID_BREP/.test(e[0])) out.push(e[1]); }
+// STEP'teki katı adları (MANIFOLD_SOLID_BREP('Kanca',...)) ve renkleri (STYLED_ITEM → … → COLOUR_RGB), gösterim listesindeki sırayla
+async function stepNames(f) { try { const t = await f.text(), ent = new Map();
+  for (const m of t.matchAll(/^#(\d+)\s*=\s*(.*?);\s*$/gms)) ent.set(m[1], m[2]);
+  const typ = id => ((ent.get(id) || '').match(/^\(?\s*([A-Z_0-9]+)/) || [])[1] || '', nameOf = id => ((ent.get(id) || '').match(/^[A-Z_]+\s*\(\s*'([^']*)'/) || [])[1] || '';
+  const hex = v => '#' + v.map(x => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, '0')).join('');
+  const colOf = (id, d = 0) => { const e = ent.get(id); if (!e || d > 10) return null; const m = e.match(/^COLOUR_RGB\s*\(\s*'[^']*'\s*,\s*([-\d.Ee+]+)\s*,\s*([-\d.Ee+]+)\s*,\s*([-\d.Ee+]+)/); if (m) return hex([+m[1], +m[2], +m[3]]);
+    for (const r of e.matchAll(/#(\d+)/g)) { const c = colOf(r[1], d + 1); if (c) return c; } return null; };
+  const col = new Map(); for (const [id, e] of ent) if (/^STYLED_ITEM\s*\(/.test(e)) { const refs = [...e.matchAll(/#(\d+)/g)].map(r => r[1]), target = refs[refs.length - 1]; const c = refs.slice(0, -1).map(r => colOf(r)).find(Boolean); if (c) col.set(target, c); }
+  const out = []; for (const [, e] of ent) { const m = e.match(/^(?:ADVANCED_BREP_SHAPE_REPRESENTATION|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|SHAPE_REPRESENTATION)\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)/); if (!m) continue;
+    for (const r of m[1].matchAll(/#(\d+)/g)) if (/SOLID_BREP/.test(typ(r[1]))) out.push({ name: nameOf(r[1]), col: col.get(r[1]) || null }); }
   return out; } catch (_) { return []; } }
 // Shapr gibi: dosyadaki her katı ayrı gövde olur (iç içe geçmiş katılar tek gövdede kalınca katılama, pah vb. bozuluyordu)
 async function importSTEPFile(f) { await needEngine(); try { const s = await RC.importSTEP(f), base = f.name.replace(/\.(step|stp)$/i, ''), sols = s.solids || [];
-    if (sols.length > 1) { const nm = await stepNames(f), ok = nm.length === sols.length; sols.forEach((x, i) => newBody(x, ok && nm[i] ? nm[i] : base + ' ' + (i + 1))); toast(sols.length + ' ayrı gövde olarak alındı · birleştirmek için seçip Birleştir', 3500); }
+    if (sols.length > 1) { const nm = await stepNames(f), ok = nm.length === sols.length; sols.forEach((x, i) => { newBody(x, ok && nm[i].name ? nm[i].name : base + ' ' + (i + 1)); if (ok && nm[i].col) DOC.bodies[DOC.bodies.length - 1].col = nm[i].col; }); toast(sols.length + ' ayrı gövde olarak alındı · birleştirmek için seçip Birleştir', 3500); }
     else newBody(sols[0] || s, base);
     commit('İçe aktar: ' + f.name); fit(); } catch (e) { toast('STEP dosyası okunamadı: ' + (e.message || e)); } }
 
@@ -2642,7 +2658,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6, ortho: 0 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.8 · by Aydın SÖĞÜT', run: () => toast('ascad 5.8 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.9 · by Aydın SÖĞÜT', run: () => toast('ascad 5.9 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -2718,18 +2734,17 @@ $('#sq').addEventListener('input', renderSearch);
 $('#sq').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#searchB [data-q]')?.click(); if (e.key === 'Escape') togglePane('search'); });
 
 /* ---------- çizim yaşam döngüsü ---------- */
-// Shapr gibi: bir şey seçmeden Çizim'e basınca hangi yüze/düzleme çizileceği sorulur; boşluğa dokunursan zemin
-function newSketch(ground) {
+// Shapr gibi: seçim yoksa hemen açılır. Bakış yönüne göre zemin (XY) ya da karşıdaki dik düzlem (XZ/YZ);
+// boş çizimde ilk dokunuş bir düz yüzün üstündeyse çizim o yüze taşınır (bkz. sketchOnFirstTap)
+const camBack = () => new THREE.Vector3().subVectors(camera.position, cam.t).normalize();
+function autoPlane() { const d = camBack();
+  if (Math.abs(d.z) >= .34) return d.z >= 0 ? [JSON.parse(JSON.stringify(GROUND)), 'zemin (yatay, XY)'] : [{ o: [0, 0, 0], u: [1, 0, 0], v: [0, -1, 0] }, 'zemin (alttan, XY)'];
+  if (Math.abs(d.x) > Math.abs(d.y)) return d.x > 0 ? [{ o: [0, 0, 0], u: [0, 1, 0], v: [0, 0, 1] }, 'sağ düzlem (YZ)'] : [{ o: [0, 0, 0], u: [0, -1, 0], v: [0, 0, 1] }, 'sol düzlem (YZ)'];
+  return d.y < 0 ? [{ o: [0, 0, 0], u: [1, 0, 0], v: [0, 0, 1] }, 'ön düzlem (XZ)'] : [{ o: [0, 0, 0], u: [-1, 0, 0], v: [0, 0, 1] }, 'arka düzlem (XZ)']; }
+function newSketch() {
   if (ed) exitSketch();
-  const hasSel = BSEL.length === 1 && (BSEL[0].k === 'plane' || BSEL[0].k === 'face');
-  const anything = (DOC.bodies || []).some(b => !b.hidden) || (DOC.planes || []).some(p => !p.hidden);
-  if (!ground && !hasSel && anything) {
-    startPick('Çizim', [{ k: ['face', 'plane'], planar: true, h: 'Çizeceğin düz yüze ya da düzleme dokun · boş yere dokunursan zemine (yatay) çizilir', empty: () => newSketch(true) }],
-      g => { BSEL = [{ k: g[0].k, b: g[0].b, i: g[0].i }]; newSketch(true); });
-    return false;
-  }
   const n = DOC.sketches.reduce((m, s) => Math.max(m, +(s.name.match(/^Çizim (\d+)$/) || [0, 0])[1]), 0) + 1;
-  let plane = JSON.parse(JSON.stringify(GROUND));
+  let [plane, pname] = autoPlane();
   const f = BSEL.length === 1 && BSEL[0].k === 'face' && RC ? faceInfo(BSEL[0].b, BSEL[0].i) : null; PICK = null;
   const sp = BSEL.length === 1 && BSEL[0].k === 'plane' && planeById(BSEL[0].b);
   if (sp) plane = { o: sp.o.slice(), u: sp.u.slice(), v: sp.v.slice() };
@@ -2739,8 +2754,9 @@ function newSketch(ground) {
   }
   BSEL = []; ACT = null; clearPrev();
   const sk = { id: nid(), name: 'Çizim ' + n, plane, curves: [], groups: {} };
+  if (!sp && !(f && f.planar)) sk.auto = true;
   DOC.sketches.push(sk); enterSketch(sk);
-  toast(sk.name + ' · ' + (sp ? sp.name + ' düzlemi' : f && f.planar ? 'seçili yüzün üstünde' : 'zemin (yatay, XY)'), 2600);
+  toast(sk.name + ' · ' + (sp ? sp.name + ' düzlemi' : f && f.planar ? 'seçili yüzün üstünde' : pname + ' · bir yüzün üstünden başlarsan o yüze çizilir'), 3000);
   return true;
 }
 function enterSketch(sk) {
@@ -2878,7 +2894,7 @@ HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { fitTop, importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
