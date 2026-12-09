@@ -1492,9 +1492,11 @@ renderer.localClippingEnabled = true;
 const SH = new Map(); // gövde id → {brep, shape, g, mi}
 function shapeOf(b) { let c = SH.get(b.id); if (!c || c.brep !== b.brep) { dropVis(b.id); c = { brep: b.brep, shape: RC.deserializeShape(b.brep) }; SH.set(b.id, c); } return c.shape; }
 function dropVis(id) { const c = SH.get(id); if (c && c.g) { scene.remove(c.g); c.g.traverse(o => o.geometry && o.geometry.dispose()); } SH.delete(id); }
+// hızlı kutu: replicad'in boundingBox'ı "en dar" kutuyu arıyor, delikli parçada 250 ms sürüyordu
+function fbox(s) { const OC = RC.getOC(), bx = new OC.Bnd_Box(); OC.BRepBndLib.Add(s.wrapped, bx, false); const a = bx.CornerMin(), z = bx.CornerMax(), r = [[a.X(), a.Y(), a.Z()], [z.X(), z.Y(), z.Z()]]; a.delete(); z.delete(); bx.delete(); return r; }
 function meshInfo(shape) {
-  let sz = 50; try { const b = shape.boundingBox; sz = Math.max(1, b.width, b.height, b.depth); } catch (e) {}
-  const mt = Math.max(.005, sz * 4e-4), m = shape.mesh({ tolerance: mt, angularTolerance: .12 }); // yumuşak eğriler, büyük parçada ağır değil
+  let sz = 50; try { const b = fbox(shape); sz = Math.max(1, ...[0, 1, 2].map(k => b[1][k] - b[0][k])); } catch (e) {}
+  const mt = Math.max(.01, sz * 1.5e-3), m = shape.mesh({ tolerance: mt, angularTolerance: .25 }); // ~14° kavis adımı: yumuşak normallerle düzgün görünür, delikli parçada çok daha hızlı
   const pos = new Float32Array(m.vertices), nor = new Float32Array(m.normals || []), idx = new Uint32Array(m.triangles);
   const hm = new Map(); try { shape.faces.forEach((f, i) => hm.set(f.hashCode, i)); } catch (e) {}
   const groups = (m.faceGroups || []).map((g, k) => ({ start: g.start, count: g.count, f: hm.get(g.faceId) ?? k }));
@@ -1502,13 +1504,22 @@ function meshInfo(shape) {
   const eds = []; let E = []; try { E = shape.edges; } catch (e) {}
   E.forEach((e, i) => { try {
     let line = false; try { line = e.geomType === 'LINE'; } catch (_) {}
-    const n = line ? 1 : 32, pts = []; for (let k = 0; k <= n; k++) { const v = e.pointAt(k / n); pts.push(new THREE.Vector3(v.x, v.y, v.z)); }
+    const n = line ? 1 : 24, pts = []; for (let k = 0; k <= n; k++) { const v = e.pointAt(k / n); pts.push(new THREE.Vector3(v.x, v.y, v.z)); }
     eds.push({ i, pts, mid: (() => { const v = e.pointAt(.5); return new THREE.Vector3(v.x, v.y, v.z); })() });
   } catch (_) {} });
   // her kenarın komşu yüzeyleri; tek yüzeye ait kenar silindir "dikiş" çizgisidir: çizilmez, seçilmez
   const v = j => new THREE.Vector3(pos[idx[j] * 3], pos[idx[j] * 3 + 1], pos[idx[j] * 3 + 2]), T = new THREE.Triangle(), q = new THREE.Vector3();
   for (const g of groups) { g.box = new THREE.Box3(); for (let t = g.start; t < g.start + g.count; t++) g.box.expandByPoint(v(t)); }
-  for (const e of eds) {
+  // her kenarın komşu yüzeyleri doğrudan geometriden (üçgen taramak delikli parçada saniyeler sürüyordu)
+  // tek yüzeye ait kenar silindir "dikiş" çizgisidir: çizilmez, seçilmez
+  let topo = false;
+  try { const F = shape.faces, ef = new Map(), V = p => new THREE.Vector3(p.x, p.y, p.z);
+    F.forEach((f, fi) => { for (const e of f.edges) { const h = e.hashCode, L = ef.get(h); if (!L) ef.set(h, [fi]); else if (!L.includes(fi)) L.push(fi); } });
+    const pn = new Map(); F.forEach((f, fi) => { try { if (f.geomType === 'PLANE') pn.set(fi, V(f.normalAt())); } catch (_) {} });
+    for (const e of eds) { e.adj = ef.get(E[e.i].hashCode) || []; e.ns = e.adj.map(fi => pn.get(fi) || V(F[fi].normalAt(e.mid.toArray())).normalize()); e.seam = e.adj.length === 1; }
+    topo = eds.every(e => e.adj.length);
+  } catch (err) { console.warn('kenar komşuluğu geometriden okunamadı', err); }
+  if (!topo) for (const e of eds) {
     const m = e.mid, tol = 1e-3 + m.length() * 1e-6 + mt * 2; e.adj = []; e.ns = []; // kavisli kenar: kiriş sapması kadar pay
     for (const g of groups) { if (g.box.distanceToPoint(m) > tol) continue;
       for (let t = g.start; t < g.start + g.count; t += 3) { T.set(v(t), v(t + 1), v(t + 2)); T.closestPointToPoint(m, q); if (q.distanceTo(m) < tol) { e.adj.push(g.f); e.ns.push(T.getNormal(new THREE.Vector3())); break; } } }
@@ -1531,7 +1542,7 @@ function syncBodies() {
   for (const id of [...SH.keys()]) if (!ids.has(id)) dropVis(id);
   for (const b of DOC.bodies || []) {
     let c; try { shapeOf(b); c = SH.get(b.id); } catch (e) { console.warn('gövde açılamadı', b.name, e); continue; }
-    if (!c.g) { c.mi = meshInfo(c.shape); c.g = buildVis(c.mi, bodyMat); scene.add(c.g); }
+    if (!c.g) { c.mi = c.mi || meshInfo(c.shape); c.g = buildVis(c.mi, bodyMat); scene.add(c.g); }
     const sel = BSEL.some(s => s.b === b.id && s.k === 'body'), hide = b.hidden || (PREV.hide && PREV.hide.includes(b.id));
     c.g.visible = !hide; const m = c.g.userData.mesh;
     m.material = SET.view === 'Röntgen' ? xrayMat : sel ? bodySelMat : matOf(b); m.visible = SET.view !== 'Tel Kafes';
@@ -1550,9 +1561,9 @@ function syncBodies() {
 const PREV = { g: null, hide: null, shape: null };
 function showPrev(shape, hide) {
   clearPrev(false); if (!shape) return;
-  const mi = meshInfo(shape); PREV.g = buildVis(mi, hide && hide.length ? bodyMat : prevMat); PREV.g.renderOrder = 3; scene.add(PREV.g); PREV.hide = hide || null; PREV.shape = shape; syncBodies();
+  const mi = meshInfo(shape); PREV.mi = mi; PREV.g = buildVis(mi, hide && hide.length ? bodyMat : prevMat); PREV.g.renderOrder = 3; scene.add(PREV.g); PREV.hide = hide || null; PREV.shape = shape; syncBodies();
 }
-function clearPrev(sync = true) { if (PREV.g) { scene.remove(PREV.g); PREV.g.traverse(o => o.geometry && o.geometry.dispose()); } PREV.g = null; PREV.hide = null; PREV.shape = null; if (sync) syncBodies(); }
+function clearPrev(sync = true) { if (PREV.g) { scene.remove(PREV.g); PREV.g.traverse(o => o.geometry && o.geometry.dispose()); } PREV.g = null; PREV.hide = null; PREV.shape = null; PREV.mi = null; if (sync) syncBodies(); }
 
 /* ---- seçim: yüzey, kenar, gövde ---- */
 let BSEL = []; // {k:'face'|'edge'|'body', b: gövde id, i: yüzey/kenar sırası, p: dokunulan nokta, n: normal}
@@ -1637,7 +1648,8 @@ function regionSolid(sk, R, d) {
 }
 
 /* ---- işlemler: her biri yeni şekil döndürür ---- */
-const setBody = (id, shape) => { const b = bodyById(id); b.brep = shape.serialize(); };
+// önizlemede hesaplanan ağ, sonuç aynıysa yeniden hesaplanmaz
+const setBody = (id, shape) => { const b = bodyById(id); b.brep = shape.serialize(); if (PREV.shape === shape && PREV.mi) { dropVis(id); SH.set(id, { brep: b.brep, shape, mi: PREV.mi }); } };
 function newBody(shape, name) { const n = (DOC.bodies || []).length + 1; (DOC.bodies ||= []).push({ id: nid(), name: name || 'Gövde ' + n, brep: shape.serialize() }); }
 function bboxOf(id) { const c = SH.get(id); return c && c.g ? new THREE.Box3().setFromObject(c.g.userData.mesh) : null; }
 function overlapIds(box) { return (DOC.bodies || []).filter(b => !b.hidden && bboxOf(b.id) && bboxOf(b.id).expandByScalar(1e-3).intersectsBox(box)).map(b => b.id); }
@@ -1691,14 +1703,20 @@ function setupAct() {
 /* Shapr gibi gerçek yüzey öteleme: yüzey kendi düzleminde kayar, komşu yüzeyler kendi doğrultularında uzar/kısalır.
    Eklenen/çıkarılan bölge = (eski ve yeni yüzey arasındaki dilim) ∩ (her komşu yüzeyin, bu yüzeyin bulunduğu tarafı);
    yüzeydeki delikler dilimin içinden geçecek şekilde uzatılır. */
+// çekerken her adımda değişmeyen çözümleme (komşular, başlık) gövde ve yüz değişene kadar saklanır
+const PCACHE = { key: null };
+function pcache(b0, fi) { const k = bodyById(b0).brep; if (PCACHE.key !== k || PCACHE.fi !== fi) { PCACHE.key = k; PCACHE.fi = fi; PCACHE.off = null; PCACHE.chain = undefined; } return PCACHE; }
 function offsetFace(b0, fi, info, d) {
   const sh = shapeOf(bodyById(b0)), face = sh.faces[fi], mi = SH.get(b0).mi, n = info.n.clone().normalize(), c = info.ctr, eps = Math.max(.002, Math.abs(d) * 1e-3);
+  const PC = pcache(b0, fi);
   const S = Math.max(1e4, planeSize() * 20), big = (o, nn) => { const { u } = planeBasis(nn); return RC.drawRectangle(S, S).sketchOnPlane(new RC.Plane(o.toArray(), u.toArray(), nn.toArray())); };
   // dilim: eski yüzeyden yeni yüzeye (eklerken biraz içeriden, çıkarırken biraz dışarıdan başlar ki yüzeyler çakışmasın)
   const a = d > 0 ? -eps : eps, len = d > 0 ? d + eps : d - eps;
   const prism = (h = len) => RC.basicFaceExtrusion(face.clone().translate(n.clone().multiplyScalar(a).toArray()), new RC.Vector(n.clone().multiplyScalar(h).toArray()));
   const mid = e => { const v = e.pointAt(.5); return new THREE.Vector3(v.x, v.y, v.z); };
   const outer = face.clone().outerWire().edges.map(mid), near = (p, L) => L.some(q => q.distanceTo(p) < 1e-3 + p.length() * 1e-6);
+  const g = mi.groups.find(q => q.f === fi), sz = Math.max(1, ...['x', 'y', 'z'].map(k => g.box.max[k] - g.box.min[k])), dl = Math.max(.02, sz * 2e-3);
+  if (!PC.off) PC.off = (() => {
   // yüzeyin üzerinde mi (ağ üçgenlerine yakınlık)
   const g = mi.groups.find(q => q.f === fi), P_ = mi.pos, I = mi.idx, T = new THREE.Triangle(), q = new THREE.Vector3(), vv = j => new THREE.Vector3(P_[I[j] * 3], P_[I[j] * 3 + 1], P_[I[j] * 3 + 2]);
   const onFace = (p, tol) => { for (let t = g.start; t < g.start + g.count; t += 3) { T.set(vv(t), vv(t + 1), vv(t + 2)); T.closestPointToPoint(p, q); if (q.distanceTo(p) < tol) return true; } return false; };
@@ -1723,7 +1741,9 @@ function offsetFace(b0, fi, info, d) {
     }
     slant = true; cons.push({ o: e.mid, side: inw.dot(gn) < 0 ? gn.clone().negate() : gn.clone() });
   }
-  const perp = !slant || curvedWall; // eğik komşu yoksa (ya da kavisli duvar varsa) yüzü olduğu gibi uzat
+  return { cons, perp: !slant || curvedWall }; // eğik komşu yoksa (ya da kavisli duvar varsa) yüzü olduğu gibi uzat
+  })();
+  const { cons, perp } = PC.off;
   let R;
   if (perp) R = prism(); // bütün komşular dik (çoğu parça): yüzü olduğu gibi uzat, içbükey biçimlerde de doğru
   else {
@@ -1739,14 +1759,25 @@ function offsetFace(b0, fi, info, d) {
     if (!(cov > .95)) { console.warn('eğik komşular yüzü kapsamadı, düz uzatma', cov.toFixed(2)); R = prism(); }
   }
   // güvenlik: hiçbir taraf sınırsız kalmasın; gövdenin çevresiyle sınırla, yalnız yüzeye değen parçayı al
-  const bb = sh.boundingBox.bounds, M = Math.abs(d) * 4 + 1;
+  if (perp) return d > 0 ? sh.fuse(R) : sh.cut(R);
+  const bb = fbox(sh), M = Math.abs(d) * 4 + 1;
   R = R.intersect(RC.makeBox(bb[0].map(x => x - M), bb[1].map(x => x + M)));
-  const sol = R.solids; if (sol.length > 1) { const box = new THREE.Box3(), keep = sol.filter(s => { const b = s.boundingBox.bounds; box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(dl + eps * 10); return box.intersectsBox(g.box); }); if (keep.length) R = keep.length === 1 ? keep[0] : RC.makeCompound(keep); }
+  const sol = R.solids; if (sol.length > 1) { const box = new THREE.Box3(), keep = sol.filter(s => { const b = fbox(s); box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(dl + eps * 10); return box.intersectsBox(g.box); }); if (keep.length) R = keep.length === 1 ? keep[0] : RC.makeCompound(keep); }
   return d > 0 ? sh.fuse(R) : sh.cut(R);
 }
 // yüzün kenarları yuvarlatılmışsa (Shapr gibi) yuvarlatma da yüzle birlikte gitsin:
 // yuvarlatmaların altından kesilen "başlık" taşınır, aradaki boşluk kesitin uzatılmasıyla dolar (ya da kısalır)
 function chainOffset(b0, fi, info, d) {
+  const PC = pcache(b0, fi); if (PC.chain === undefined) { PC.chain = null; PC.chain = chainPrep(b0, fi, info); }
+  const C = PC.chain; if (!C) return null;
+  const n = info.n.clone().normalize(), mv = C.cap.clone().translate(n.clone().multiplyScalar(d).toArray()); let rest = C.rest.clone();
+  for (const f of C.bots) { const pr = RC.basicFaceExtrusion(f.clone(), new RC.Vector(n.clone().multiplyScalar(d).toArray())); rest = d > 0 ? rest.fuse(pr) : rest.cut(pr); }
+  let r = rest.fuse(mv); try { r = r.simplify(); } catch (_) {}
+  // yan duvarlar dik değilse kesit sabit kalmaz: hacim tutmazsa eski yönteme dön
+  const dV = RC.measureVolume(r) - C.V; if (Math.abs(dV - C.A * d) > Math.abs(C.A * d) * .01 + 1e-3) { console.warn('yuvarlatmalı öteleme hacmi tutmadı', dV, C.A * d); return null; }
+  return r;
+}
+function chainPrep(b0, fi, info) {
   const sh = shapeOf(bodyById(b0)), mi = SH.get(b0).mi, n = info.n.clone().normalize(), lv = info.ctr.dot(n);
   const isPlane = j => { try { return sh.faces[j].geomType === 'PLANE'; } catch (_) { return false; } };
   // yüzden teğet geçişlerle ulaşılan kavisli yüzeyler (düz yüzeyde durulur: yan duvarlar taşınmaz)
@@ -1765,18 +1796,13 @@ function chainOffset(b0, fi, info, d) {
   const P0 = lo - Math.max(.05, h * .05), S = Math.max(1e4, planeSize() * 20), { u } = planeBasis(n);
   const o = info.ctr.clone().addScaledVector(n, P0 - lv), above = RC.drawRectangle(S, S).sketchOnPlane(new RC.Plane(o.toArray(), u.toArray(), n.toArray())).extrude(S);
   const up = sh.intersect(above), parts = up.solids, box = new THREE.Box3();
-  const cap = parts.find(p => { const b = p.boundingBox.bounds; return box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(.01).containsPoint(info.ctr); });
+  const cap = parts.find(p => { const b = fbox(p); return box.set(new THREE.Vector3(...b[0]), new THREE.Vector3(...b[1])).expandByScalar(.01).containsPoint(info.ctr); });
   if (!cap) return null;
   // kesit: başlığın P0 düzlemindeki alt yüzleri
   const bots = cap.faces.filter(f => { try { if (f.geomType !== 'PLANE') return false; const m = f.normalAt(), c = f.center; return new THREE.Vector3(m.x, m.y, m.z).dot(n) < -.999 && Math.abs(new THREE.Vector3(c.x, c.y, c.z).dot(n) - P0) < 1e-3; } catch (_) { return false; } });
   if (!bots.length) return null; const A = bots.reduce((s, f) => s + RC.measureArea(f), 0);
   let rest = sh.cut(above); for (const p of parts) if (p !== cap) rest = rest.fuse(p);
-  const mv = cap.translate(n.clone().multiplyScalar(d).toArray());
-  for (const f of bots) { const pr = RC.basicFaceExtrusion(f, new RC.Vector(n.clone().multiplyScalar(d).toArray())); rest = d > 0 ? rest.fuse(pr) : rest.cut(pr); }
-  let r = rest.fuse(mv); try { r = r.simplify(); } catch (_) {}
-  // yan duvarlar dik değilse kesit sabit kalmaz: hacim tutmazsa eski yönteme dön
-  const dV = RC.measureVolume(r) - RC.measureVolume(sh); if (Math.abs(dV - A * d) > Math.abs(A * d) * .01 + 1e-3) { console.warn('yuvarlatmalı öteleme hacmi tutmadı', dV, A * d); return null; }
-  return r;
+  return { cap, rest, bots, A, V: RC.measureVolume(sh) };
 }
 // silindirik yüzey (delik ya da mil): oku dışa/içe çekerek çapı değiştir
 function setupCyl(b0, fi) {
@@ -1873,11 +1899,11 @@ function okShape(sh) {
 const errText = e => e && e.message && !/^\[object/.test(String(e.message)) ? String(e.message).slice(0, 80) : 'geometri bu ölçüyü kaldırmıyor';
 function runCalc(v) { const r = ACT.calc(v); for (const sh of r.shapes || [r.shape]) if (!okShape(sh)) throw new Error('sonuç bozuk çıktı'); return r; }
 // canlı önizleme: çekerken her 120 ms'de bir hesaplanır; olmayan ölçüde son çalışan ölçü gösterilir
-let pvT = 0, pvPend = false;
+let pvT = 0, pvPend = false, pvGap = 120;
 function livePrev() {
   if (!ACT) return; const now = performance.now();
-  if (now - pvT < 120) { if (!pvPend) { pvPend = true; setTimeout(() => { pvPend = false; livePrev(); }, 130); } return; }
-  pvT = now;
+  if (now - pvT < pvGap) { if (!pvPend) { pvPend = true; setTimeout(() => { pvPend = false; livePrev(); }, pvGap - (now - pvT) + 10); } return; }
+  pvT = now; setTimeout(() => { pvGap = Math.max(120, Math.min(1500, (performance.now() - now) * 1.5)); }, 0);
   try {
     if (ACT.dir && !ACT.val) { clearPrev(); ACT.good = 0; ACT.bad = false; return; }
     const r = runCalc(ACT.val); ACT.last = r; ACT.bad = false; ACT.good = ACT.val;
@@ -2499,7 +2525,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.1 · by Aydın SÖĞÜT', run: () => toast('ascad 5.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.2 · by Aydın SÖĞÜT', run: () => toast('ascad 5.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -2724,7 +2750,7 @@ HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
