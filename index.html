@@ -156,6 +156,11 @@ kbd{font:500 11px system-ui,sans-serif;background:#2c2c2c;color:#9b9b9b;border-r
 #lerr{color:#ff8a8a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .narrow .ib{width:38px;height:38px}.narrow .rail{gap:6px}.narrow .gap{height:10px}.narrow .lab{min-height:38px}.narrow .lab b{font-size:13px}.narrow .lab small{font-size:11px}.narrow #hint{top:auto;bottom:calc(86px + var(--safeB));max-width:calc(100vw - 110px);font-size:12px}.narrow #cubeW{transform:scale(.7)}
+.veil{position:absolute;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.sheet{background:#262626;border-radius:12px;max-width:100%;max-height:100%;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.sh-bar{display:flex;align-items:center;gap:6px;padding:8px 10px}.sh-bar .vb{height:34px;padding:0 12px;border-radius:8px;background:#333;font-weight:600}
+.sh-pg{overflow:auto;background:#fff;touch-action:pan-x pan-y pinch-zoom}.sh-pg svg{display:block;width:min(1100px,92vw);height:auto}
+.narrow #vals{left:56px;right:8px;transform:none;max-width:none}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -1051,10 +1056,11 @@ function renderVals() {
     if ((F.length && (!t.special || t.corner)) || fin) html += `<button class="vb ok" id="vOk" aria-label="Uygula">✓</button>`;
     html += `<button class="vb" id="vX" aria-label="${T.pts.length ? 'Vazgeç' : 'Aracı kapat'}">✕</button>`;
   } else {
-    const ht = ed ? 'Bir araç seç · çizgiye dokunup ölçüsünü yaz ya da uç noktasını sürükle' : ACT && ACT.dir ? 'Mavi oku çek ya da ölçüyü yaz' : ACT && ACT.arrows ? 'Renkli okları çek ya da değerleri yaz' : ACT ? 'Değerleri yaz, ✓ ile uygula' : '';
+    const ht = PICK && PICK.steps[PICK.got.length] ? PICK.steps[PICK.got.length].h : ed ? 'Bir araç seç · çizgiye dokunup ölçüsünü yaz ya da uç noktasını sürükle' : ACT && ACT.dir ? 'Mavi oku çek ya da ölçüyü yaz' : ACT && ACT.arrows ? 'Renkli okları çek ya da değerleri yaz' : ACT ? 'Değerleri yaz, ✓ ile uygula' : '';
     hint.hidden = !ht; hint.textContent = ht;
     const sk = !ed && selSk && DOC.sketches.find(s => s.id === selSk);
-    if (!ed && ACT) { const r = actBar(); sig = r[0]; html = r[1]; }
+    if (!ed && PICK && PICK.steps[PICK.got.length]) { sig = 'pick' + PICK.name + PICK.got.length; html = `<span class="ttl">${esc(PICK.name)} · ${PICK.got.length + 1}/${PICK.steps.length}</span><button class="vb" id="pX">Vazgeç <kbd>Esc</kbd></button>`; }
+    else if (!ed && ACT) { const r = actBar(); sig = r[0]; html = r[1]; }
     else if (!ed && BSEL.length) { sig = 'bsel' + BSEL.map(s => s.k + s.b + s.i).join(); html = bodyCtx(); }
     else if (sk) { sig = 'ctx' + sk.id; html = `<button class="vb" id="cEdit">✎ Düzenle</button><button class="vb" id="cHide">${sk.hidden ? 'Göster' : 'Gizle'}</button><button class="vb" id="cDel">Sil</button>`; }
     else if (ed && sel.size) { sig = 'sel' + sel.size; html = `<span style="padding:0 8px;color:#bbb">${sel.size} seçili</span><button class="vb" id="sCons">Yardımcı</button><button class="vb" id="sDel">Sil</button><button class="vb" id="sNone">✕</button>`; }
@@ -1080,7 +1086,7 @@ function wireVals() {
   if (q('#cDel')) q('#cDel').onclick = () => delSketch(selSk);
   if (q('#sCons')) q('#sCons').onclick = () => toggleCons();
   if (q('#sDel')) q('#sDel').onclick = () => delSel();
-  wireAct();
+  wireAct(); if (q('#pX')) q('#pX').onclick = () => { PICK = null; BSEL = []; syncBodies(); refreshUI(); dirty(); };
   if (q('#sNone')) q('#sNone').onclick = () => { sel.clear(); refreshUI(); dirty(); };
 }
 function valsOk() {
@@ -1261,23 +1267,24 @@ function editUp(x, y, g) {
 }
 function homeTap(x, y) {
   if (ed) { sel.clear(); selRegion = null; refreshUI(); return; }
+  if (PICK) return pickTap(x, y);
   const R = SNAPR(); let hit = null, bd = R, reg = null;
   for (const sk of DOC.sketches) { if (sk.hidden) continue; const q = scrToL(sk, x, y); if (!q) continue;
     for (const c of sk.curves) { const n = nearest(c, q), s = P(sk, n.p), d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; hit = sk; } }
     if (!hit && !reg) { const r = regionOf(sk, q); if (r) reg = { sk: sk.id, p: q, s: sk }; } }
   const now = performance.now(), dbl = lastTap && now - lastTap.t < 380 && Math.hypot(lastTap.x - x, lastTap.y - y) < 30;
-  const bp = !hit && RC ? pickBody(x, y) : null;
+  const bp = !hit ? (RC ? pickBody(x, y) : pickPlane(x, y)) : null;
   // gövde yüzeyi bölgeden öndeyse gövde kazanır
-  const useBody = bp && (!reg || (bp.k === 'face' && toW(reg.s, reg.p).distanceTo(camera.position) > bp.dist + 1e-3) || bp.k === 'edge');
+  const useBody = bp && (!reg || ((bp.k === 'face' || bp.k === 'plane') && toW(reg.s, reg.p).distanceTo(camera.position) > bp.dist + 1e-3) || bp.k === 'edge');
   if (useBody) {
     selSk = null; selRegion = null;
     if (dbl && lastTap.b === bp.b) { BSEL = [{ k: 'body', b: bp.b }]; lastTap = null; }
     else {
+      // Shapr gibi: dokundukça seçime eklenir, tekrar dokununca çıkar; boşa dokununca hepsi bırakılır
       const ex = BSEL.findIndex(s => s.k === bp.k && s.b === bp.b && s.i === bp.i);
       if (ex >= 0) BSEL.splice(ex, 1);
-      else if (BSEL.length && BSEL[0].k === bp.k && (bp.k === 'body' || BSEL[0].b === bp.b)) BSEL.push(bp);
-      else if (BSEL.length && BSEL[0].k === 'body' && bp.k !== 'body') { if (!BSEL.some(s => s.b === bp.b)) BSEL.push({ k: 'body', b: bp.b }); }
-      else BSEL = [bp];
+      else if (BSEL.length && BSEL[0].k === 'body' && bp.k !== 'plane') { if (!BSEL.some(s => s.b === bp.b)) BSEL.push({ k: 'body', b: bp.b }); }
+      else BSEL.push(bp);
       lastTap = { t: now, b: bp.b, x, y };
     }
     setupAct(); refreshUI(); dirty(); return;
@@ -1317,18 +1324,20 @@ function bodyCtx() {
   const n = new Set(BSEL.map(s => s.b)).size, k = BSEL[0].k;
   const btn = (c, t) => `<button class="vb" data-bc="${c}">${t}</button>`;
   let h = `<span class="ttl">${esc(selInfo())}</span>`;
+  if (BSEL.every(s => s.k === 'plane')) return `<span class="ttl">${BSEL.length} düzlem</span>` + btn('sketch', 'Çizim') + btn('delp', 'Sil') + '<button class="vb" data-bc="none">✕</button>';
   if (k === 'face') h += btn('sketch', 'Çizim') + btn('shell', 'Kabuk');
   if (k === 'body') { h += btn('move', 'Taşı/Döndür') + btn('mirror', 'Ayna') + btn('pattern', 'Desen'); if (n > 1) h += btn('union', 'Birleştir') + btn('subtract', 'Çıkar') + btn('intersect', 'Kesiştir'); h += btn('hide', 'Gizle') + btn('del', 'Sil'); }
   else h += btn('body', 'Gövdeyi seç');
   return h + '<button class="vb" data-bc="none">✕</button>';
 }
 function bodyCmd(c) {
-  const ids = [...new Set(BSEL.map(s => s.b))];
+  const ids = [...new Set(BSEL.filter(s => s.k !== 'plane').map(s => s.b))];
   if (c === 'none') { BSEL = []; setupAct(); refreshUI(); dirty(); return; }
   if (c === 'body') { BSEL = ids.map(b => ({ k: 'body', b })); setupAct(); refreshUI(); dirty(); return; }
   if (c === 'hide') { ids.forEach(i => bodyById(i).hidden = true); BSEL = []; commit('Gizle'); return; }
   if (c === 'del') { DOC.bodies = DOC.bodies.filter(b => !ids.includes(b.id)); BSEL = []; commit('Gövde sil'); return; }
   if (c === 'sketch') return newSketch();
+  if (c === 'delp') { const del = new Set(BSEL.filter(s => s.k === 'plane').map(s => s.b)); DOC.planes = (DOC.planes || []).filter(p => !del.has(p.id)); BSEL = []; commit('Düzlem sil'); return; }
   startCmd(c);
 }
 
@@ -1336,6 +1345,7 @@ function selInfo() {
   const k = BSEL[0] && BSEL[0].k, n = BSEL.length;
   if (k === 'edge') { let L = 0; for (const s of BSEL) { const e = SH.get(s.b)?.mi.eds.find(q => q.i === s.i); if (e) for (let i = 1; i < e.pts.length; i++) L += e.pts[i].distanceTo(e.pts[i - 1]); } return n + ' kenar · ' + fmt(L, 1) + ' mm'; }
   if (k === 'face') return n + ' yüzey';
+  if (k === 'plane') return n + ' düzlem';
   return new Set(BSEL.map(s => s.b)).size + ' gövde';
 }
 
@@ -1492,7 +1502,7 @@ function syncBodies() {
     if (!c.g) { c.mi = meshInfo(c.shape); c.g = buildVis(c.mi, bodyMat); scene.add(c.g); }
     const sel = BSEL.some(s => s.b === b.id && s.k === 'body'), hide = b.hidden || (PREV.hide && PREV.hide.includes(b.id));
     c.g.visible = !hide; const m = c.g.userData.mesh;
-    m.material = SET.view === 'Röntgen' ? xrayMat : sel ? bodySelMat : bodyMat; m.visible = SET.view !== 'Tel Kafes';
+    m.material = SET.view === 'Röntgen' ? xrayMat : sel ? bodySelMat : matOf(b); m.visible = SET.view !== 'Tel Kafes';
     c.g.children[1].material = edgeMat; edgeMat.color.set(SET.view === 'Gölgeli ve Kenarlar' || SET.view === 'Tel Kafes' ? 0x0b0c0e : 0x2a2d31);
     [bodyMat, bodySelMat, xrayMat, prevMat].forEach(x => x.clippingPlanes = CLIP);
   }
@@ -1501,7 +1511,7 @@ function syncBodies() {
   for (const s of BSEL) if (s.k === 'face') { const c = SH.get(s.b), g = c && c.mi && c.mi.groups.find(q => q.f === s.i); if (!g) continue;
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(c.mi.pos, 3)); geo.setIndex(new THREE.BufferAttribute(c.mi.idx.slice(g.start, g.start + g.count), 1));
     const m = new THREE.Mesh(geo, faceSelMat); m.userData.faceHi = true; m.renderOrder = 5; scene.add(m); }
-  dirty();
+  syncPlanes(); syncImages(); dirty();
 }
 
 /* ---- önizleme (çekerken canlı) ---- */
@@ -1535,7 +1545,8 @@ function pickBody(x, y) {
   const hit = rc.intersectObjects(meshes, false)[0];
   if (hit) { const b = [...SH.entries()].find(([, c]) => c.g && c.g.userData.mesh === hit.object); const mi = SH.get(b[0]).mi, ti = hit.faceIndex * 3, g = mi.groups.find(q => ti >= q.start && ti < q.start + q.count);
     face = { k: 'face', b: b[0], i: g ? g.f : 0, p: hit.point.clone(), n: hit.face.normal.clone().transformDirection(hit.object.matrixWorld), dist: hit.distance }; }
-  return best || face;
+  const pl = !best && pickPlane(x, y, face ? face.dist : null);
+  return best || pl || face;
 }
 function segDist(p, a, b) { const ab = [b[0] - a[0], b[1] - a[1]], L = ab[0] ** 2 + ab[1] ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / L)); return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t); }
 function faceInfo(b, i) { // yüzeyin ortası, normali, düzlem mi
@@ -1651,7 +1662,7 @@ function bevelDir(mi, e, ctr) {
 }
 // basit sayısal komutlar (alttaki çubukta alanlar + ✓)
 function startCmd(k) {
-  clearPrev(); const ids = [...new Set(BSEL.map(s => s.b))];
+  clearPrev(); const ids = [...new Set(BSEL.filter(s => s.k !== 'plane').map(s => s.b))];
   const need = n => { if (ids.length < n) { toast(n > 1 ? 'Önce en az ' + n + ' gövde seç (gövdeye iki kez dokun)' : 'Önce bir gövde seç (gövdeye iki kez dokun)'); return false; } return true; };
   const CEN = () => { const b = new THREE.Box3(); ids.forEach(i => b.union(bboxOf(i))); return b.getCenter(new THREE.Vector3()); };
   const each = fn => () => { ids.forEach(i => setBody(i, fn(shapeOf(bodyById(i))))); };
@@ -1813,6 +1824,169 @@ function applySection() {
   syncBodies(); refreshUI();
 }
 
+/* =================== DEVAM: düzlemler, sırayla seçme, gövde böl, geçiş, görselleştirme, teknik resim, resim =================== */
+/* ---- sırayla seçme: "önce şuna, sonra şuna dokun" ---- */
+let PICK = null; // {name, steps:[{k:[türler], h: ipucu}], got:[], done(got)}
+function startPick(name, steps, done) { ACT = null; clearPrev(false); BSEL = []; selRegion = null; selSk = null; PICK = { name, steps, got: [], done }; refreshUI(); dirty(); }
+function pickTap(x, y) {
+  const st = PICK.steps[PICK.got.length], want = new Set(st.k); let it = null;
+  if (want.has('point')) { const p = pick3D(x, y); if (p) it = { k: 'point', p }; }
+  if (!it && want.has('region')) { for (const sk of DOC.sketches) { if (sk.hidden) continue; const q = scrToL(sk, x, y); const R = q && regionOf(sk, q); if (R) { it = { k: 'region', sk, R }; break; } } }
+  if (!it) { const b = RC && pickBody(x, y); if (b && want.has(b.k)) it = b; else if (b && b.k === 'face' && want.has('body')) it = { k: 'body', b: b.b }; else if (b && b.k === 'edge' && want.has('body')) it = { k: 'body', b: b.b }; }
+  if (!it) return toast(st.h);
+  if (it.k === 'face' && st.planar && !faceInfo(it.b, it.i).planar) return toast('Düz bir yüzey seç');
+  PICK.got.push(it); BSEL = PICK.got.filter(g => g.b && g.k !== 'point').map(g => ({ k: g.k === 'region' ? 'face' : g.k, b: g.b, i: g.i }));
+  if (PICK.got.length >= PICK.steps.length) { const P_ = PICK; PICK = null; BSEL = []; try { P_.done(P_.got); } catch (e) { console.warn(e); toast('Yapılamadı: ' + errText(e), 4000); } }
+  syncBodies(); refreshUI(); dirty();
+}
+// 3B nokta: gövde köşeleri, kenar uçları ve ortaları, çizim noktaları; yoksa yüzeydeki nokta
+function pick3D(x, y) {
+  const R = SNAPR(); let best = null, bd = R;
+  const test = w => { const s = scr(w); if (!s[2]) return; const d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; best = w.clone(); } };
+  for (const b of DOC.bodies || []) { const c = SH.get(b.id); if (!c || !c.g || !c.g.visible) continue; for (const e of c.mi.eds) { if (e.seam) continue; test(e.pts[0]); test(e.pts[e.pts.length - 1]); test(e.mid); } }
+  for (const sk of DOC.sketches) if (!sk.hidden) for (const c of sk.curves) for (const [p] of keyPts(c)) test(toW(sk, p));
+  if (best) return best;
+  const f = RC && pickBody(x, y); return f && f.k === 'face' ? f.p : null;
+}
+
+/* ---- yapı düzlemleri ---- */
+const planeMat = new THREE.MeshBasicMaterial({ color: 0x4a8cff, transparent: true, opacity: .12, side: THREE.DoubleSide, depthWrite: false });
+const planeSelMat = planeMat.clone(); planeSelMat.opacity = .3;
+const planeLine = new THREE.LineBasicMaterial({ color: 0x6aa2ff, transparent: true, opacity: .8 });
+const PLV = new Map();
+function planeBasis(n, hintU) { n = n.clone().normalize(); let u = hintU ? hintU.clone().addScaledVector(n, -hintU.dot(n)) : null; if (!u || u.lengthSq() < 1e-8) u = Math.abs(n.z) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1).cross(n); u.normalize(); return { u, v: n.clone().cross(u) }; }
+const r6 = a => a.map(x => Math.round(x * 1e6) / 1e6);
+function addPlane(o, n, hintU, name) { const { u, v } = planeBasis(n, hintU); (DOC.planes ||= []).push({ id: nid(), name: name || 'Düzlem ' + ((DOC.planes || []).length + 1), o: r6(o.toArray()), u: r6(u.toArray()), v: r6(v.toArray()) }); }
+const planeById = id => (DOC.planes || []).find(p => p.id === id);
+function planeSize() { const b = new THREE.Box3(); (DOC.bodies || []).forEach(x => { const bb = bboxOf(x.id); if (bb) b.union(bb); }); return b.isEmpty() ? 80 : Math.max(40, b.getSize(new THREE.Vector3()).length() * .7); }
+function syncPlanes() {
+  const ids = new Set((DOC.planes || []).map(p => p.id)), S = planeSize();
+  for (const [id, g] of PLV) if (!ids.has(id) || g.userData.S !== S || g.userData.key !== JSON.stringify(planeById(id))) { scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose()); PLV.delete(id); }
+  for (const p of DOC.planes || []) {
+    let g = PLV.get(p.id);
+    if (!g) {
+      const o = V3w(p.o), u = V3w(p.u).multiplyScalar(S / 2), v = V3w(p.v).multiplyScalar(S / 2), c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => o.clone().add(u.clone().multiplyScalar(a)).add(v.clone().multiplyScalar(b)));
+      const geo = new THREE.BufferGeometry().setFromPoints([c[0], c[1], c[2], c[0], c[2], c[3]]); geo.computeVertexNormals();
+      g = new THREE.Group(); const m = new THREE.Mesh(geo, planeMat); m.userData.plane = p.id; g.add(m, new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(c), planeLine));
+      g.userData = { S, key: JSON.stringify(p), mesh: m }; g.renderOrder = 4; scene.add(g); PLV.set(p.id, g);
+    }
+    g.visible = !p.hidden; g.userData.mesh.material = BSEL.some(s => s.k === 'plane' && s.b === p.id) ? planeSelMat : planeMat;
+  }
+}
+function pickPlane(x, y, maxDist) {
+  const r = rayAt(x, y), rc = new THREE.Raycaster(r.origin, r.direction), ms = [...PLV.values()].filter(g => g.visible).map(g => g.userData.mesh);
+  const h = rc.intersectObjects(ms, false)[0]; return h && (maxDist == null || h.distance < maxDist) ? { k: 'plane', b: h.object.userData.plane, dist: h.distance } : null;
+}
+// seçili düz yüzey ya da düzlemden {o, n, u}
+function planeFrom(s) {
+  if (s.k === 'plane') { const p = planeById(s.b); return { o: V3w(p.o), n: V3w(p.u).cross(V3w(p.v)).normalize(), u: V3w(p.u) }; }
+  if (s.k === 'face') { const f = faceInfo(s.b, s.i); if (!f.planar) throw new Error('yüzey düz değil'); return { o: f.ctr, n: f.n, u: null }; }
+  return null;
+}
+const PL = {
+  off() { const s = BSEL[0], base = s && (s.k === 'face' || s.k === 'plane') ? planeFrom(s) : { o: new THREE.Vector3(), n: new THREE.Vector3(0, 0, 1), u: new THREE.Vector3(1, 0, 0) };
+    ACT = { k: 'oplane', name: 'Kaydırılmış Düzlem', base: base.o.clone(), dir: base.n.clone(), val: 0, F: [['V', 'Uzaklık', 'mm']], calc: () => ({ shapes: [] }), apply() { addPlane(base.o.clone().addScaledVector(base.n, this.val), base.n, base.u); } };
+    renderVals(); dirty(); toast(s ? 'Oku çek ya da uzaklığı yaz' : 'Zeminden kaydırılıyor · yüzeyden istersen önce yüzeye dokun'); },
+  mid: () => startPick('Orta Düzlem', [{ k: ['face', 'plane'], h: 'Birinci düz yüzeye ya da düzleme dokun', planar: true }, { k: ['face', 'plane'], h: 'İkinci düz yüzeye ya da düzleme dokun', planar: true }], g => {
+    const a = planeFrom(g[0]), b = planeFrom(g[1]); if (Math.abs(a.n.dot(b.n)) < .999) throw new Error('iki yüzey paralel değil');
+    const d = b.o.clone().sub(a.o).dot(a.n); addPlane(a.o.clone().addScaledVector(a.n, d / 2), a.n, a.u, 'Orta düzlem'); commit('Orta Düzlem'); }),
+  p3: () => startPick('3 Noktadan Düzlem', [{ k: ['point'], h: 'Birinci noktaya dokun (köşe, kenar ucu ya da yüzey)' }, { k: ['point'], h: 'İkinci noktaya dokun' }, { k: ['point'], h: 'Üçüncü noktaya dokun' }], g => {
+    const [a, b, c] = g.map(x => x.p), n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-10) throw new Error('noktalar aynı doğru üzerinde');
+    addPlane(a, n, b.clone().sub(a)); commit('3 Noktadan Düzlem'); }),
+  perp() { const e = BSEL[0] && BSEL[0].k === 'edge' && SH.get(BSEL[0].b).mi.eds.find(q => q.i === BSEL[0].i); if (!e) return toast('Önce bir kenara dokun, sonra bu komutu seç');
+    const at = t => { const L = e.pts.length - 1, f = Math.max(0, Math.min(1, t)) * L, i = Math.min(L - 1, Math.floor(f)); return { p: e.pts[i].clone().lerp(e.pts[i + 1], f - i), d: e.pts[i + 1].clone().sub(e.pts[i]).normalize() }; };
+    ACT = { k: 'pplane', name: 'Kenara Dik Düzlem', F: [['T', 'Konum', '%']], L: { T: 50 }, calc: () => ({ shapes: [] }), apply() { const a = at((this.L.T ?? 50) / 100); addPlane(a.p, a.d); } }; renderVals(); dirty(); },
+  ang: () => startPick('Kenardan Açılı Düzlem', [{ k: ['edge'], h: 'Döndürme eksenini oluşturacak kenara dokun' }, { k: ['face', 'plane'], h: 'Başlangıç alınacak düz yüzeye dokun', planar: true }], g => {
+    const e = SH.get(g[0].b).mi.eds.find(q => q.i === g[0].i), f = planeFrom(g[1]), ax = e.pts[e.pts.length - 1].clone().sub(e.pts[0]).normalize();
+    ACT = { k: 'aplane', name: 'Kenardan Açılı Düzlem', F: [['A', 'Açı', '°']], L: { A: 45 }, calc: () => ({ shapes: [] }), apply() { const n = f.n.clone().applyAxisAngle(ax, (this.L.A || 0) * Math.PI / 180); addPlane(e.mid.clone(), n, ax); } }; renderVals(); dirty(); }),
+  par: () => startPick('Yüzeye Paralel Düzlem', [{ k: ['face', 'plane'], h: 'Düz yüzeye ya da düzleme dokun', planar: true }, { k: ['point'], h: 'Düzlemin geçeceği noktaya dokun' }], g => { const f = planeFrom(g[0]); addPlane(g[1].p, f.n, f.u); commit('Yüzeye Paralel Düzlem'); }),
+};
+
+/* ---- gövde böl, geçiş ---- */
+function halfSpace(o, n) { // düzlemin ön tarafını kaplayan büyük kutu
+  const S = Math.max(1e4, planeSize() * 20), { u, v } = planeBasis(n);
+  return RC.drawRectangle(S, S).sketchOnPlane(new RC.Plane(o.toArray(), u.toArray(), n.toArray())).extrude(S);
+}
+const splitBody = () => startPick('Gövde Böl', [{ k: ['body'], h: 'Bölünecek gövdeye dokun' }, { k: ['plane', 'face'], h: 'Bölen düzleme ya da düz yüzeye dokun', planar: true }], g => {
+  const b = bodyById(g[0].b), p = planeFrom(g[1]), s = shapeOf(b), H = halfSpace(p.o, p.n);
+  const A = s.cut(H), B = s.intersect(H); if (!okShape(A) || !okShape(B)) throw new Error('düzlem gövdeyi kesmiyor');
+  setBody(b.id, A); newBody(B, b.name + ' (2)'); commit('Gövde Böl');
+});
+const loftCmd = () => startPick('Geçiş', [{ k: ['region'], h: 'Birinci kapalı alana dokun' }, { k: ['region'], h: 'İkinci kapalı alana dokun (başka düzlemde)' }], g => {
+  const sk = x => regionDrawing(x.sk, x.R).sketchOnPlane(planeOf(x.sk)); const s = sk(g[0]).loftWith(sk(g[1]));
+  if (!okShape(s)) throw new Error('geçiş oluşmadı'); newBody(s, 'Geçiş'); g.forEach(x => x.sk.hidden = true); commit('Geçiş');
+});
+
+/* ---- görselleştirme: renk ve yüzey cinsi ---- */
+const FIN = { 'Mat': { r: .75, m: 0 }, 'Saten': { r: .45, m: .05 }, 'Parlak': { r: .18, m: .05 }, 'Metal': { r: .32, m: .85 }, 'Cam': { r: .08, m: 0, o: .35 } };
+const COLS = ['#c9ccd1', '#f2f2f2', '#2b2b2b', '#d64541', '#f39c12', '#f7d046', '#3fae49', '#2e86de', '#8e44ad', '#b87333', '#c0c0c0', '#8b5a2b'];
+const MATC = new Map();
+function matOf(b) {
+  if (!b.col && !b.fin) return bodyMat; const k = (b.col || '') + (b.fin || ''); let m = MATC.get(k);
+  if (!m) { const f = FIN[b.fin || 'Saten'] || FIN.Saten; m = bodyMat.clone(); m.color.set(b.col || '#c9ccd1'); m.roughness = f.r; m.metalness = f.m; if (f.o) { m.transparent = true; m.opacity = f.o; m.depthWrite = false; } MATC.set(k, m); }
+  m.clippingPlanes = CLIP; return m;
+}
+function visPanel() {
+  const ids = [...new Set(BSEL.map(s => s.b).filter(bodyById))], tg = ids.length ? ids : (DOC.bodies || []).map(b => b.id);
+  if (!tg.length) return toast('Önce bir gövde oluştur');
+  const d = $('#dd'), r = $('#rail').getBoundingClientRect();
+  d.innerHTML = `<div class="h">${ids.length ? ids.length + ' gövde' : 'Tüm gövdeler'} · renk</div><div style="display:grid;grid-template-columns:repeat(6,32px);gap:6px;padding:4px 10px 8px">${COLS.map(c => `<button data-c="${c}" aria-label="Renk ${c}" style="width:32px;height:32px;border-radius:50%;background:${c};border:2px solid #444;padding:0"></button>`).join('')}</div><div class="h">Yüzey</div>${Object.keys(FIN).map(f => `<button data-f="${f}">${f}</button>`).join('')}`;
+  d.hidden = false; d.style.left = (r.right + 8) + 'px'; d.style.top = '70px';
+  d.onclick = e => { const c = e.target.closest('[data-c]'), f = e.target.closest('[data-f]'); if (!c && !f) return; tg.forEach(i => { const b = bodyById(i); if (c) b.col = c.dataset.c; if (f) b.fin = f.dataset.f; }); commit(c ? 'Renk' : 'Yüzey: ' + f.dataset.f); };
+}
+
+/* ---- teknik resim: ön, üst, sol görünüş + izometrik, A4 sayfa (ISO ilk açı) ---- */
+async function techDrawing() {
+  await needEngine(); const S = (DOC.bodies || []).filter(b => !b.hidden).map(shapeOf); if (!S.length) return toast('Önce bir gövde oluştur');
+  toast('Teknik resim hazırlanıyor…'); await new Promise(r => setTimeout(r, 30));
+  const sh = S.length === 1 ? S[0] : RC.makeCompound(S.map(s => s.clone()));
+  const V = [['front', 'ÖN GÖRÜNÜŞ'], ['top', 'ÜST GÖRÜNÜŞ'], ['left', 'SOL GÖRÜNÜŞ'], [new RC.ProjectionCamera([0, 0, 0], [-1, 1, -1]), 'İZOMETRİK']].map(([c, n]) => { const d = RC.drawProjection(sh, c); return { n, d, bb: d.visible.boundingBox }; });
+  const W = 297, Hh = 210, m = 12, tb = 22, cw = (W - 3 * m) / 2, ch = (Hh - tb - 3 * m) / 2;
+  const maxW = Math.max(...V.slice(0, 3).map(v => v.bb.width)), maxH = Math.max(...V.slice(0, 3).map(v => v.bb.height));
+  const sc = [1, .5, .2, .1, .05, .02, .01, 2, 5, 10].sort((a, b) => b - a).find(s => maxW * s <= cw * .85 && maxH * s <= ch * .8) || .01;
+  const scTxt = sc >= 1 ? sc + ':1' : '1:' + Math.round(1 / sc);
+  const cell = [[m, m], [m, m * 2 + ch], [m * 2 + cw, m], [m * 2 + cw, m * 2 + ch]]; // ilk açı: üst görünüş önün altında, sol görünüş sağında
+  const view = (v, [cx, cy], s) => { const vb = v.d.visible.toSVGViewBox(0).split(' ').map(Number), w = vb[2] * s, h = vb[3] * s, x = cx + (cw - w) / 2, y = cy + (ch - h) / 2 + 3;
+    const paths = d => d.toSVGPaths().flat(Infinity).map(p => `<path d="${p}"/>`).join('');
+    return `<text x="${cx + cw / 2}" y="${cy + 4}" font-size="3.2" text-anchor="middle" fill="#222" font-family="sans-serif">${v.n}</text><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb.join(' ')}" overflow="visible"><g fill="none" stroke="#9a9a9a" stroke-width="${.18 / s}" stroke-dasharray="${1.5 / s} ${1 / s}">${paths(v.d.hidden)}</g><g fill="none" stroke="#111" stroke-width="${.35 / s}">${paths(v.d.visible)}</g></svg>`; };
+  const iso = V[3], isoS = Math.min(cw * .85 / iso.bb.width, ch * .8 / iso.bb.height);
+  const bx = new THREE.Box3(); (DOC.bodies || []).forEach(b => { if (!b.hidden) { const bb = bboxOf(b.id); if (bb) bx.union(bb); } }); const sz = bx.getSize(new THREE.Vector3());
+  const today = new Date().toLocaleDateString('tr-TR');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${Hh}mm" viewBox="0 0 ${W} ${Hh}"><rect width="${W}" height="${Hh}" fill="#fff"/><rect x="5" y="5" width="${W - 10}" height="${Hh - 10}" fill="none" stroke="#111" stroke-width=".5"/>
+${view(V[0], cell[0], sc)}${view(V[1], cell[1], sc)}${view(V[2], cell[2], sc)}${view(iso, cell[3], isoS)}
+<g font-family="sans-serif" fill="#111"><rect x="${W - 125}" y="${Hh - 5 - tb}" width="120" height="${tb}" fill="none" stroke="#111" stroke-width=".4"/><line x1="${W - 125}" y1="${Hh - 5 - tb / 2}" x2="${W - 5}" y2="${Hh - 5 - tb / 2}" stroke="#111" stroke-width=".25"/><line x1="${W - 65}" y1="${Hh - 5 - tb}" x2="${W - 65}" y2="${Hh - 5}" stroke="#111" stroke-width=".25"/>
+<text x="${W - 122}" y="${Hh - 5 - tb + 7}" font-size="4.2" font-weight="700">${esc(DOC.name)}</text><text x="${W - 62}" y="${Hh - 5 - tb + 7}" font-size="3">Ölçek ${scTxt} · mm · ${today}</text>
+<text x="${W - 122}" y="${Hh - 9}" font-size="3">Boyut: ${fmt(sz.x, 1)} × ${fmt(sz.y, 1)} × ${fmt(sz.z, 1)} mm</text><text x="${W - 62}" y="${Hh - 9}" font-size="3">ascad · by Aydın SÖĞÜT</text></g></svg>`;
+  const box = document.createElement('div'); box.className = 'veil';
+  box.innerHTML = `<div class="sheet"><div class="sh-bar"><b>Teknik Resim · ${scTxt}</b><span class="sp"></span><button class="vb" id="tdSvg">SVG indir</button><button class="vb" id="tdPng">PNG indir</button><button class="vb" id="tdX">Kapat</button></div><div class="sh-pg">${svg}</div></div>`;
+  $('#app').append(box);
+  box.querySelector('#tdX').onclick = () => box.remove();
+  box.querySelector('#tdSvg').onclick = () => download(safeName() + '-teknik-resim.svg', new Blob([svg], { type: 'image/svg+xml' }));
+  box.querySelector('#tdPng').onclick = () => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = 3508; c.height = 2480; const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => download(safeName() + '-teknik-resim.png', b)); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); };
+}
+
+/* ---- altlık resim (çizim için kopya çekme) ---- */
+const IMGD = new Map(), IMGV = new Map(); // id → dataURL (geçmişe girmez, ayrı saklanır)
+const imgIn = Object.assign(document.createElement('input'), { type: 'file', accept: 'image/*', hidden: true }); document.body.append(imgIn);
+imgIn.onchange = () => { const f = imgIn.files[0]; imgIn.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
+  const id = nid(); IMGD.set(id, r.result); idb.set('img:' + id, r.result).catch(() => {});
+  (DOC.images ||= []).push({ id, name: f.name, w: 100, ar: im.height / im.width, x: 0, y: 0, op: .6 }); commit('Resim ekle'); editImage(id); }; im.src = r.result; }; r.readAsDataURL(f); };
+function editImage(id) { const it = (DOC.images || []).find(i => i.id === id); if (!it) return;
+  ACT = { k: 'image', name: 'Resim', F: [['W', 'Genişlik', 'mm'], ['X', 'X', 'mm'], ['Y', 'Y', 'mm'], ['O', 'Görünürlük', '%']], L: { W: it.w, X: it.x, Y: it.y, O: Math.round(it.op * 100) },
+    calc() { Object.assign(it, { w: Math.max(1, this.L.W || it.w), x: this.L.X || 0, y: this.L.Y || 0, op: Math.max(.05, Math.min(1, (this.L.O ?? 60) / 100)) }); syncImages(); return { shapes: [] }; }, apply() {} };
+  renderVals(); dirty(); }
+async function syncImages() {
+  const ids = new Set((DOC.images || []).map(i => i.id));
+  for (const [id, m] of IMGV) if (!ids.has(id)) { scene.remove(m); m.geometry.dispose(); m.material.map && m.material.map.dispose(); IMGV.delete(id); }
+  for (const it of DOC.images || []) {
+    let src = IMGD.get(it.id); if (!src) { src = await idb.get('img:' + it.id).catch(() => null) || it.src; if (!src) continue; IMGD.set(it.id, src); }
+    let m = IMGV.get(it.id);
+    if (!m) { const tex = new THREE.TextureLoader().load(src, () => dirty()); tex.colorSpace = THREE.SRGBColorSpace; m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = -.5; scene.add(m); IMGV.set(it.id, m); }
+    m.scale.set(it.w, it.w * it.ar, 1); m.position.set(it.x, it.y, -.01); m.material.opacity = it.op; m.visible = !it.hidden;
+  }
+  dirty();
+}
+
 /* ---------- komutlar ---------- */
 const SOON = 'Bu komut sıradaki sürümde gelecek';
 const soon = n => () => toast(n + ': ' + SOON.toLowerCase());
@@ -1826,19 +2000,21 @@ const IMPL = {
   'to.extrude': hintSel('Yükseltmek için çizimdeki kapalı alana ya da düz bir yüzeye dokun, çıkan mavi oku çek'),
   'to.oface': hintSel('Bir yüzeye dokun, çıkan mavi oku çek: dışa doğru ekler, içe doğru oyar'),
   'to.fil3': hintSel('Bir ya da birkaç kenara dokun, çıkan oku içeri çek · Pah için alttan Pah\'ı seç'),
+  'to.split': () => splitBody(), 'to.loft': () => loftCmd(), 'to.vis': () => visPanel(), 'ins.image': () => imgIn.click(),
+  'pl.pOff': () => PL.off(), 'pl.pMid': () => PL.mid(), 'pl.p3': () => PL.p3(), 'pl.pCurve': () => PL.perp(), 'pl.pPerp': () => PL.perp(), 'pl.pAng': () => PL.ang(), 'pl.pPar': () => PL.par(),
   'to.shell': () => startCmd('shell'), 'to.union': () => startCmd('union'), 'to.subtract': () => startCmd('subtract'), 'to.intersect': () => startCmd('intersect'), 'to.revolve': () => startCmd('revolve'),
 };
 const stepIn = Object.assign(document.createElement('input'), { type: 'file', accept: '.step,.stp,.STEP,.STP', hidden: true });
 document.body.append(stepIn); stepIn.onchange = () => { const f = stepIn.files[0]; stepIn.value = ''; if (f) importSTEPFile(f); };
 const mk = (pre, list) => list.map(([i, n, k]) => { const id = pre + i, run = IMPL[id]; return { id, n, i, k, soon: !run, run: run && (async () => { if (!id.startsWith('to.extrude') && !id.startsWith('to.oface') && !id.startsWith('to.fil3')) await needEngine(); run(); }) }; });
 def('ws.model', { n: 'Modelleme', i: 'model', on: () => true, run: () => {} });
-def('ws.vis', { n: 'Görselleştirme', i: 'vis', run: soon('Görselleştirme') });
-def('ws.draw', { n: 'Teknik Resim', i: 'draw', k: 'Ctrl Shift \\', run: soon('Teknik Resim') });
+def('ws.vis', { n: 'Görselleştirme', i: 'vis', run: async () => { await needEngine(); visPanel(); } });
+def('ws.draw', { n: 'Teknik Resim', i: 'draw', k: 'Ctrl Shift \\', run: () => techDrawing() });
 def('items', { n: 'Öğeler', i: 'items', k: 'Ctrl Alt S', on: () => !$('#items').hidden, run: () => togglePane('items') });
 def('search', { n: 'Ara', i: 'search', k: 'Ctrl F', run: () => togglePane('search') });
 def('sketch', { n: 'Çizim', i: 'sketch', run: () => newSketch() });
 def('insert', { n: 'Ekle', i: 'insert', tri: true, fly: () => mk('ins.', [['box', 'Kutu'], ['cyl', 'Silindir'], ['sphere', 'Küre'], ['image', 'Resim'], ['file', 'Dosya içe aktar (STEP)']]) });
-def('construct', { n: 'Oluştur', i: 'construct', tri: true, fly: () => [{ id: 'con.plane', n: 'Düzlem', i: 'plane', tri: true, sub: () => [['pOff', 'Kaydırılmış Düzlem'], ['pMid', 'Orta Düzlem'], ['p3', '3 Noktadan Düzlem'], ['pCurve', 'Eğri Üzerinde Noktada Düzlem'], ['pPerp', 'Kenara Dik Noktada Düzlem'], ['pAng', 'Kenardan Açılı Düzlem'], ['pPar', 'Yüzeye Paralel Noktada Düzlem']].map(([i, n]) => ({ id: 'pl.' + i, n, i, soon: true })) },
+def('construct', { n: 'Oluştur', i: 'construct', tri: true, fly: () => [{ id: 'con.plane', n: 'Düzlem', i: 'plane', tri: true, sub: () => mk('pl.', [['pOff', 'Kaydırılmış Düzlem'], ['pMid', 'Orta Düzlem'], ['p3', '3 Noktadan Düzlem'], ['pCurve', 'Eğri Üzerinde Noktada Düzlem'], ['pPerp', 'Kenara Dik Noktada Düzlem'], ['pAng', 'Kenardan Açılı Düzlem'], ['pPar', 'Yüzeye Paralel Noktada Düzlem']]) },
   { id: 'con.axis', n: 'Eksen', i: 'axis', tri: true, sub: () => [['axis', 'İki Noktadan Eksen'], ['axis', 'Kenar Boyunca Eksen'], ['cyl', 'Silindir Ekseni'], ['plane', 'İki Düzlemin Kesişimi']].map(([i, n], j) => ({ id: 'ax.' + j, n, i, soon: true })) }] });
 def('transform', { n: 'Dönüştür', i: 'transform', tri: true, fly: () => mk('tr.', [['move', 'Taşı/Döndür', 'M'], ['scale', 'Ölçekle', 'S'], ['translate', 'Öteleme', 'N'], ['pattern', 'Desen'], ['rotax', 'Eksen Etrafında Döndür'], ['align', 'Hizala'], ['mirror', 'Ayna']]) });
 def('tools', { n: 'Araçlar', i: 'tools', tri: true, fly: () => mk('to.', [['oface', 'Yüzey Öteleme'], ['fil3', 'Pah/Yuvarlatma', 'F'], ['extrude', 'Yükselt', 'E'], ['shell', 'Kabuk', 'H'], ['loft', 'Geçiş'], ['union', 'Birleştir', 'Ctrl U'], ['subtract', 'Çıkar', 'Ctrl B'], ['intersect', 'Kesiştir', 'Ctrl I'], ['split', 'Gövde Böl'], ['revolve', 'Döndürerek Oluştur', 'V'], ['sweep', 'Süpür', 'W'], ['replace', 'Yüzey Değiştir'], ['oedge', 'Kenar Öteleme', 'O'], ['project', 'İzdüşür', 'P'], ['wrap', 'Sar ve Kabart'], ['vis', 'Görselleştir']]) });
@@ -1851,7 +2027,7 @@ toolCmd('circle', 'circle', 'C'); toolCmd('circle3', 'circle3'); toolCmd('ell', 
 toolCmd('fillet', 'fillet'); toolCmd('chamfer', 'chamfer');
 def('more', { n: 'Diğer', i: 'more', tri: true, on: () => T && ['circle', 'circle3', 'ell', 'ngon', 'slot', 'pt', 'fillet', 'chamfer'].includes(T.id), fly: () => ['circle', 'circle3', 'ell', 'ngon', 'slot', 'pt', 'fillet', 'chamfer'].map(id => ({ id: 't.' + id, ...C['t.' + id] })) });
 def('t.trim', { n: 'Kırp', i: 'trim', k: 'T', on: () => T && T.id === 'trim', run: () => toolBtn('trim') });
-def('delete', { n: 'Sil', i: 'del', k: 'Del', dis: () => ed ? !sel.size : !selSk && !BSEL.some(s => s.k === 'body'), run: () => ed ? delSel() : BSEL.some(s => s.k === 'body') ? bodyCmd('del') : delSketch(selSk) });
+def('delete', { n: 'Sil', i: 'del', k: 'Del', dis: () => ed ? !sel.size : !selSk && !BSEL.some(s => s.k === 'body' || s.k === 'plane'), run: () => ed ? delSel() : BSEL.some(s => s.k === 'body') ? bodyCmd('del') : BSEL.some(s => s.k === 'plane') ? bodyCmd('delp') : delSketch(selSk) });
 def('cons', { n: 'Yardımcı Çizgi', i: 'cons', sub: () => SET.constr ? 'Açık' : 'Kapalı', on: () => SET.constr, run: () => toggleCons() });
 def('snap', { n: 'Yakalama', i: 'magnet', sub: () => SET.snap ? 'Açık' : 'Kapalı', on: () => SET.snap, run: () => { SET.snap = !SET.snap; saveSet(); refreshUI(); } });
 def('grid', { n: 'Izgara adımı', txt: () => `<b style="font-size:14px;line-height:1">${fmt(gridStep(), 1)}</b><small style="font-size:10px;color:#bbb">mm</small>`, sub: () => SET.gridAuto ? 'Otomatik' : fmt(SET.grid, 1) + ' mm', run: e => gridMenu(e) });
@@ -1939,7 +2115,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: fit }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2.2 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.3 · by Aydın SÖĞÜT', run: () => toast('ascad 4.3 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -1965,13 +2141,21 @@ function renderItems() {
   const b = $('#itemsB'); if ($('#items').hidden) return;
   const S = DOC.sketches;
   const B = DOC.bodies || [], eye = h => h ? '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a15 15 0 01-2.6 3.1M6.5 7.6C4.3 9.2 3 12 3 12s4 6 9 6a8.6 8.6 0 004.3-1.1"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>';
-  b.innerHTML = `<div class="sec">Gövdeler</div>` + (B.length ? B.map(x => `<div class="it${BSEL.some(s => s.b === x.id) ? ' sel' : ''}" data-b="${x.id}"><button class="s" data-a="eye" aria-label="${x.hidden ? 'Göster' : 'Gizle'}">${eye(x.hidden)}</button><span class="nm" data-a="sel">${esc(x.name)}</span><button class="s" data-a="ren" aria-label="Yeniden adlandır"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '<div class="empty">Henüz gövde yok · kapalı alana dokunup oku çek</div>') + `<div class="sec">Çizimler</div>` + (S.length ? S.map(s => `<div class="it${s.id === selSk || s === ed ? ' sel' : ''}" data-s="${s.id}">
+  b.innerHTML = `<div class="sec">Gövdeler</div>` + (B.length ? B.map(x => `<div class="it${BSEL.some(s => s.b === x.id) ? ' sel' : ''}" data-b="${x.id}"><button class="s" data-a="eye" aria-label="${x.hidden ? 'Göster' : 'Gizle'}">${eye(x.hidden)}</button><span class="nm" data-a="sel">${esc(x.name)}</span><button class="s" data-a="ren" aria-label="Yeniden adlandır"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button><button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '<div class="empty">Henüz gövde yok · kapalı alana dokunup oku çek</div>') + ((DOC.planes || []).length ? `<div class="sec">Düzlemler</div>` + DOC.planes.map(x => `<div class="it" data-pl="${x.id}"><button class="s" data-a="eye">${eye(x.hidden)}</button><span class="nm">${esc(x.name)}</span><button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '')
+    + ((DOC.images || []).length ? `<div class="sec">Resimler</div>` + DOC.images.map(x => `<div class="it" data-im="${x.id}"><button class="s" data-a="eye">${eye(x.hidden)}</button><span class="nm" data-a="ed">${esc(x.name)}<small>${fmt(x.w, 0)} mm · dokun: ölçü ve konum</small></span><button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '')
+    + `<div class="sec">Çizimler</div>` + (S.length ? S.map(s => `<div class="it${s.id === selSk || s === ed ? ' sel' : ''}" data-s="${s.id}">
     <button class="s" data-a="eye" aria-label="${s.hidden ? 'Göster' : 'Gizle'}">${s.hidden ? '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a15 15 0 01-2.6 3.1M6.5 7.6C4.3 9.2 3 12 3 12s4 6 9 6a8.6 8.6 0 004.3-1.1"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>'}</button>
     <span class="nm" data-a="sel">${esc(s.name)}<small>${s.curves.length} eğri · ${cache(s).R.length} kapalı alan</small></span>
     <button class="s" data-a="ren" aria-label="Yeniden adlandır"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
     <button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '<div class="empty">Henüz çizim yok · soldan Çizim\'e dokun</div>');
 }
 $('#itemsB').addEventListener('click', e => {
+  const pr = e.target.closest('[data-pl]'), ir = e.target.closest('[data-im]'), pa = e.target.closest('[data-a]');
+  if ((pr || ir) && pa) { const L = pr ? DOC.planes : DOC.images, x = L.find(q => q.id === (pr || ir).dataset[pr ? 'pl' : 'im']);
+    if (pa.dataset.a === 'eye') { x.hidden = !x.hidden; commit(x.hidden ? 'Gizle' : 'Göster'); }
+    if (pa.dataset.a === 'del') { if (pr) DOC.planes = L.filter(q => q !== x); else DOC.images = L.filter(q => q !== x); commit(x.name + ' silindi'); }
+    if (pa.dataset.a === 'ed') editImage(x.id);
+    return; }
   const br = e.target.closest('[data-b]'), ba = e.target.closest('[data-a]');
   if (br && ba) { const x = bodyById(br.dataset.b);
     if (ba.dataset.a === 'eye') { x.hidden = !x.hidden; commit(x.hidden ? 'Gizle' : 'Göster'); }
@@ -2010,8 +2194,10 @@ function newSketch() {
   if (ed) exitSketch();
   const n = DOC.sketches.reduce((m, s) => Math.max(m, +(s.name.match(/^Çizim (\d+)$/) || [0, 0])[1]), 0) + 1;
   let plane = JSON.parse(JSON.stringify(GROUND));
-  const f = BSEL.length === 1 && BSEL[0].k === 'face' && RC ? faceInfo(BSEL[0].b, BSEL[0].i) : null;
-  if (f && f.planar) { // seçili düz yüzeyin üstünde çiz
+  const f = BSEL.length === 1 && BSEL[0].k === 'face' && RC ? faceInfo(BSEL[0].b, BSEL[0].i) : null; PICK = null;
+  const sp = BSEL.length === 1 && BSEL[0].k === 'plane' && planeById(BSEL[0].b);
+  if (sp) plane = { o: sp.o.slice(), u: sp.u.slice(), v: sp.v.slice() };
+  else if (f && f.planar) { // seçili düz yüzeyin üstünde çiz
     const n = f.n, u = Math.abs(n.z) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1).cross(n).normalize(), v = n.clone().cross(u);
     const r = x => Math.round(x * 1e6) / 1e6; plane = { o: f.ctr.toArray().map(r), u: u.toArray().map(r), v: v.toArray().map(r) };
   }
@@ -2072,11 +2258,14 @@ async function download(name, blob) {
   if (DLS) return DLS.save({ filename: name, data: blob }).then(() => {}, e => { if (e && e.code === 'declined') return; toast(e && e.code === 'rejected_extension' ? 'Bu dosya türü burada indirilemiyor · GitHub sayfasından aç: aydinsogut03-svg.github.io/ascad' : e && e.code === 'host_unavailable' ? 'Bu uygulama dosya kaydedemiyor · tarayıcıda aç' : 'İndirilemedi', 5000); });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 const safeName = () => (DOC.name || 'ascad').replace(/[\\/:*?"<>|]+/g, '_');
-function saveProject() { download(safeName() + '.ascad.json', new Blob([JSON.stringify({ ascad: 4, ...DOC })], { type: 'application/json' })); }
+function saveProject() { download(safeName() + '.ascad.json', new Blob([JSON.stringify({ ascad: 4, ...DOC, images: (DOC.images || []).map(i => ({ ...i, src: IMGD.get(i.id) })) })], { type: 'application/json' })); }
 function validDoc(o) { return o && Array.isArray(o.sketches) && o.sketches.every(s => s && Array.isArray(s.curves) && s.plane && Array.isArray(s.plane.u)); }
 function loadDoc(o, label) {
   if (!validDoc(o)) { toast('Bu dosya ascad projesi değil'); return false; }
-  DOC = { name: String(o.name || 'Adsız Proje').slice(0, 80), sketches: o.sketches.map(s => ({ groups: {}, ...s })), bodies: Array.isArray(o.bodies) ? o.bodies.filter(b => b && typeof b.brep === 'string') : [] };
+  const imgs = Array.isArray(o.images) ? o.images.filter(i => i && i.id) : [];
+  imgs.forEach(i => { if (typeof i.src === 'string' && i.src.startsWith('data:image/')) { IMGD.set(i.id, i.src); idb.set('img:' + i.id, i.src).catch(() => {}); } delete i.src; });
+  DOC = { name: String(o.name || 'Adsız Proje').slice(0, 80), sketches: o.sketches.map(s => ({ groups: {}, ...s })), bodies: Array.isArray(o.bodies) ? o.bodies.filter(b => b && typeof b.brep === 'string') : [],
+    planes: Array.isArray(o.planes) ? o.planes.filter(p => p && Array.isArray(p.o) && Array.isArray(p.u) && Array.isArray(p.v)) : [], images: imgs };
   BSEL = []; ACT = null;
   if (ed) exitSketch(true); selSk = null; HIS.list = []; HIS.i = -1; commit(label); fit(); return true;
 }
@@ -2126,7 +2315,7 @@ addEventListener('keydown', e => {
   if (c && k === 'o') { e.preventDefault(); $('#fOpen').click(); return; }
   if (c && k === 'a' && ed) { e.preventDefault(); ed.curves.forEach(x => sel.add(x.id)); refreshUI(); dirty(); return; }
   if (c || e.altKey) return;
-  if (k === 'escape') { closeFly(); closeDD(); if (ACT) return actCancel(); BSEL = []; clearSel(); return; }
+  if (k === 'escape') { closeFly(); closeDD(); if (PICK) { PICK = null; BSEL = []; syncBodies(); refreshUI(); return; } if (ACT) return actCancel(); BSEL = []; clearSel(); return; }
   if (k === 'enter') { ACT ? actOk() : valsOk(); return; }
   if (k === 'delete' || k === 'backspace') { C.delete.run(); return; }
   if (k === 'f') return fit();
@@ -2141,13 +2330,13 @@ $('#secX').onclick = () => { SECT.on = false; applySection(); };
 document.querySelectorAll('#secAx button').forEach(x => x.classList.toggle('on', x.dataset.ax === SECT.ax));
 
 /* ---------- başlat ---------- */
-try { const o = await idb.get('doc').then(s => s && JSON.parse(s), () => null) || JSON.parse(localStorage.getItem('ascad4.doc') || 'null'); if (validDoc(o)) DOC = { name: o.name || 'Adsız Proje', sketches: o.sketches, bodies: o.bodies || [] }; } catch (e) { console.warn('kayıt okunamadı', e); }
+try { const o = await idb.get('doc').then(s => s && JSON.parse(s), () => null) || JSON.parse(localStorage.getItem('ascad4.doc') || 'null'); if (validDoc(o)) DOC = { name: o.name || 'Adsız Proje', sketches: o.sketches, bodies: o.bodies || [], planes: o.planes || [], images: o.images || [] }; } catch (e) { console.warn('kayıt okunamadı', e); }
 document.body.classList.toggle('nokbd', !matchMedia('(pointer:fine)').matches);
 HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
