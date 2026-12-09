@@ -11,24 +11,24 @@
 <style>
 :root{--bg:#1b1b1b;--bar:#1f1f1f;--grp:#2b2b2b;--btn:#2b2b2b;--hov:#3a3a3a;--on:#474747;--kbd:#3b3b3b;--tx:#f2f2f2;--tx2:#a9a9a9;--tx3:#6f6f6f;--ac:#4a8cff;--line:#383838;--r:10px;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:500 15px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:500 14px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
-svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
 #app{position:fixed;inset:0}
 #gl,#ov{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 #ov{touch-action:none}
 /* üst çubuk */
-#top{position:absolute;left:0;right:0;top:0;height:calc(54px + var(--safeT));padding:var(--safeT) calc(8px + var(--safeR)) 0 calc(8px + var(--safeL));display:flex;align-items:center;gap:4px;background:var(--bar);border-bottom:1px solid #141414;z-index:20}
-#top .tb{height:40px;min-width:40px;padding:0 10px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--tx)}
+#top{position:absolute;left:0;right:0;top:0;height:calc(46px + var(--safeT));padding:var(--safeT) calc(8px + var(--safeR)) 0 calc(8px + var(--safeL));display:flex;align-items:center;gap:4px;background:var(--bar);border-bottom:1px solid #141414;z-index:20}
+#top .tb{height:34px;min-width:34px;padding:0 9px;border-radius:7px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--tx)}
 #top .tb:hover{background:var(--hov)}
 #top .tb:disabled{color:var(--tx3);cursor:default;background:none}
-#top .logo{width:26px;height:26px}
+#top .logo{width:22px;height:22px}
 #proj{color:var(--tx2);font-weight:500;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #top .sep{width:1px;height:28px;background:var(--line);margin:0 6px}
 #mnu{display:flex;gap:2px}
-#share{background:var(--ac);color:#fff;height:38px;padding:0 16px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600}
+#share{background:var(--ac);color:#fff;height:32px;padding:0 13px;border-radius:7px;display:flex;align-items:center;gap:7px;font-weight:600;font-size:14px}
 #share:hover{background:#5b98ff}
 .sp{flex:1}
 .narrow #mnu,.narrow #top .sep.m{display:none}
@@ -36,60 +36,63 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .narrow #share span{display:none}
 .wide #bMore{display:none}
 /* raylar */
-.rail{position:absolute;top:calc(64px + var(--safeT));bottom:calc(8px + var(--safeB));display:flex;flex-direction:column;gap:8px;z-index:10;overflow-y:auto;overflow-x:visible;scrollbar-width:none;pointer-events:none;padding-right:4px}
+.rail{position:absolute;top:calc(56px + var(--safeT));bottom:calc(8px + var(--safeB));display:flex;flex-direction:column;gap:8px;z-index:10;overflow-y:auto;overflow-x:visible;scrollbar-width:none;pointer-events:none;padding-right:4px}
 .rail::-webkit-scrollbar{display:none}
 #rail{left:calc(6px + var(--safeL))}
 #rrail{right:calc(6px + var(--safeR));align-items:flex-end;padding:0 0 0 4px;bottom:auto;max-height:calc(100% - 72px - var(--safeT) - var(--safeB))}
-.grp{display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.grp{display:flex;flex-direction:column;gap:0;pointer-events:none}
 .grp .row{display:flex;align-items:center;gap:6px;pointer-events:none}
 #rrail .grp .row{flex-direction:row-reverse}
-.ib{position:relative;width:46px;height:46px;border-radius:var(--r);background:var(--btn);display:flex;align-items:center;justify-content:center;pointer-events:auto;flex:none;box-shadow:0 1px 0 rgba(0,0,0,.35)}
-.grp .row:first-child .ib{border-top-left-radius:12px;border-top-right-radius:12px}
-.ib:hover{background:var(--hov)}
+.ib{position:relative;width:40px;height:40px;border-radius:0;background:#242424;display:flex;align-items:center;justify-content:center;pointer-events:auto;flex:none;color:#e9e9e9}
+.grp .row:first-child .ib{border-radius:10px 10px 0 0}.grp .row:last-child .ib{border-radius:0 0 10px 10px}.grp .row:only-child .ib{border-radius:10px}
+.grp{filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+
+.ib:hover{background:#303030}
 .ib.on{background:var(--on)}
-.ib.on::before{content:"";position:absolute;inset:4px;border-radius:8px;background:#5a5a5a;opacity:.55;z-index:0}
+.ib.on::before{content:"";position:absolute;inset:4px;border-radius:7px;background:#e8e8e8;z-index:0}
+.ib.on{color:#1b1b1b}
 .ib>*{position:relative;z-index:1}
 .ib:disabled{color:#5d5d5d;cursor:default}
-.ib .tri{position:absolute;right:4px;bottom:4px;width:0;height:0;border-left:6px solid transparent;border-bottom:6px solid #d6d6d6;z-index:1}
+.ib .tri{position:absolute;right:4px;bottom:4px;width:0;height:0;border-left:5px solid transparent;border-bottom:5px solid currentColor;opacity:.8;z-index:1}
 .ib .dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
-.lab{pointer-events:auto;background:var(--grp);border-radius:7px;padding:6px 9px;display:flex;flex-direction:column;justify-content:center;min-height:40px;box-shadow:0 1px 0 rgba(0,0,0,.35);white-space:nowrap;cursor:pointer}
-.lab b{font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px}
-.lab small{color:var(--tx2);font-size:13px;font-weight:500;margin-top:1px}
+.lab{pointer-events:auto;background:none;padding:0 4px;display:flex;flex-direction:column;justify-content:center;min-height:40px;white-space:nowrap;cursor:pointer;text-shadow:0 1px 3px rgba(0,0,0,.9),0 0 8px rgba(0,0,0,.6)}
+.lab b{font-weight:600;font-size:14px;display:flex;align-items:center;gap:5px;color:#f1f1f1}
+.lab small{color:#a3a3a3;font-size:12px;font-weight:500;margin-top:1px}
 .lab.dis b{color:var(--tx3)}
-kbd{font:500 13px system-ui,sans-serif;background:var(--kbd);color:#cfcfcf;border-radius:4px;padding:2px 6px}
+kbd{font:500 11px system-ui,sans-serif;background:#2c2c2c;color:#9b9b9b;border-radius:3px;padding:1px 4px;text-shadow:none}
 .nokbd kbd{display:none}
 .hidelab #rail .lab,#rrail .lab,.flyopen #rail .lab{display:none}
-.gap{height:22px;flex:none;display:flex;align-items:center;padding-left:12px;pointer-events:none}
-.gap i{display:block;width:22px;height:2px;background:#3a3a3a;border-radius:2px}
+.gap{height:14px;flex:none;display:flex;align-items:center;padding-left:10px;pointer-events:none}
+.gap i{display:block;width:20px;height:2px;background:#333;border-radius:2px}
 /* açılır menü (ray yanı) */
 #fly{position:absolute;z-index:15;display:flex;gap:2px;align-items:flex-start}
 #fly[hidden]{display:none}
-.col{display:flex;flex-direction:column;gap:2px;background:#232323;border-radius:12px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.col{display:flex;flex-direction:column;gap:0;background:#242424;border-radius:10px;padding:3px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 .col .row{display:flex;align-items:center;gap:6px}
-.col .ib{background:transparent;box-shadow:none}
-.col .ib:hover{background:var(--hov)}
+.col .ib{background:transparent;border-radius:8px!important}
+.col .ib:hover{background:#303030}
 .col .lab{box-shadow:none}
 .narrow .col .lab{white-space:normal;max-width:calc(100vw - 190px)}
 .col .lab.soon b{color:var(--tx2)}
 .col .lab.soon small{color:var(--tx3)}
 /* görünüm küpü */
-#cubeW{position:absolute;right:calc(64px + var(--safeR));top:calc(66px + var(--safeT));width:120px;height:96px;z-index:9}
-#cube{position:absolute;left:30px;top:16px;width:60px;height:60px;perspective:none}
+#cubeW{position:absolute;right:calc(56px + var(--safeR));top:calc(56px + var(--safeT));width:100px;height:80px;z-index:9;transform:scale(.85);transform-origin:top right}
+#cube{position:absolute;left:20px;top:14px;width:60px;height:60px;perspective:none}
 #cube .c{position:absolute;inset:0;transform-style:preserve-3d}
-#cube .f{position:absolute;left:8px;top:8px;width:44px;height:44px;background:#4a4a4a;border:1px solid #2a2a2a;display:flex;align-items:center;justify-content:center;font:600 11px system-ui;color:#e8e8e8;backface-visibility:hidden;cursor:pointer}
+#cube .f{position:absolute;left:8px;top:8px;width:44px;height:44px;background:#3d3d3d;border:1px solid #262626;display:flex;align-items:center;justify-content:center;font:600 11px system-ui;color:#e8e8e8;backface-visibility:hidden;cursor:pointer}
 #cube .f:hover{background:#5c5c5c}
-#cubeW .rot{position:absolute;top:0;width:26px;height:26px;border-radius:50%;background:#0c0c0c;color:#fff;display:flex;align-items:center;justify-content:center}
+#cubeW .rot{position:absolute;top:0;width:24px;height:24px;border-radius:50%;background:#0c0c0c;color:#fff;display:flex;align-items:center;justify-content:center}
 #cubeW .rot svg{width:16px;height:16px;stroke-width:2.2}
 /* değer çubuğu */
-#vals{position:absolute;left:50%;bottom:calc(14px + var(--safeB));transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#262626;border-radius:12px;padding:6px;z-index:16;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:calc(100vw - 120px)}
+#vals{position:absolute;left:50%;bottom:calc(12px + var(--safeB));transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#242424;border-radius:10px;padding:5px;font-size:13px;z-index:16;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:calc(100vw - 120px)}
 #vals[hidden]{display:none}
 #vals label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--tx2);padding:0 2px}
-#vals input{width:86px;height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1a;padding:0 8px;font-weight:600;font-size:16px}
+#vals input{width:76px;height:32px;border-radius:7px;border:1px solid #3c3c3c;background:#1a1a1a;padding:0 8px;font-weight:600;font-size:15px}
 #vals input.lock{border-color:var(--ac);color:#fff;background:#13233f}
 #vals input::placeholder{color:#9a9a9a}
-#vals .vb{height:44px;min-width:44px;border-radius:9px;background:#333;display:flex;align-items:center;justify-content:center;padding:0 10px;gap:4px;font-weight:600}
+#vals .vb{height:36px;min-width:36px;border-radius:8px;background:#303030;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0 10px;gap:4px;font-weight:600}
 #vals .vb.ok{background:var(--ac);color:#fff}
-#hint{position:absolute;left:50%;bottom:calc(98px + var(--safeB));transform:translateX(-50%);background:rgba(20,20,20,.86);color:#dcdcdc;padding:7px 12px;border-radius:9px;font-size:14px;z-index:8;pointer-events:none;max-width:60vw;text-align:center}
+#hint{position:absolute;left:50%;top:calc(56px + var(--safeT));transform:translateX(-50%);background:#252525;color:#e6e6e6;padding:9px 14px;border-radius:10px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.45);z-index:8;pointer-events:none;max-width:60vw;text-align:center}
 #hint[hidden]{display:none}
 #eng{position:absolute;left:50%;top:calc(62px + var(--safeT));transform:translateX(-50%);background:#262626;color:#bdbdbd;font-size:12px;padding:5px 10px;border-radius:8px;z-index:8;pointer-events:none}
 #eng[hidden],#secCard[hidden]{display:none}
@@ -152,7 +155,7 @@ kbd{font:500 13px system-ui,sans-serif;background:var(--kbd);color:#cfcfcf;borde
 #load p{margin:0;color:var(--tx2);font-size:14px}
 #lerr{color:#ff8a8a}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-.narrow .ib{width:42px;height:42px}.narrow .rail{gap:6px}.narrow .gap{height:12px}.narrow .lab{min-height:36px;padding:4px 8px}.narrow .lab b{font-size:15px}.narrow .lab small{font-size:12px}.narrow #hint{max-width:calc(100vw - 130px);font-size:13px}
+.narrow .ib{width:38px;height:38px}.narrow .rail{gap:6px}.narrow .gap{height:10px}.narrow .lab{min-height:38px}.narrow .lab b{font-size:13px}.narrow .lab small{font-size:11px}.narrow #hint{top:auto;bottom:calc(86px + var(--safeB));max-width:calc(100vw - 110px);font-size:12px}.narrow #cubeW{transform:scale(.7)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 </style>
 </head>
@@ -229,24 +232,29 @@ renderer.setClearColor(0x1b1b1b, 1);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200000);
 
-// Sonsuz ızgara: ince çizgi her adımda, kalın her 10 adımda; uzakta solar. X kırmızı, Y yeşil eksen.
+// Sonsuz ızgara: yakınlaştıkça ince çizgiler yumuşakça belirir/kaybolur (titreşim yok), uzakta ve yatık bakışta solar
 const gridMat = new THREE.ShaderMaterial({
   transparent: true, depthWrite: false, extensions: { derivatives: true },
-  uniforms: { step: { value: 5 }, fade: { value: 2000 }, ctr: { value: new THREE.Vector3() }, axes: { value: 1 } },
+  uniforms: { step: { value: 1 }, fade: { value: 2000 }, ctr: { value: new THREE.Vector3() }, axes: { value: 1 } },
   vertexShader: `varying vec3 wp; void main(){ vec4 w = modelMatrix*vec4(position,1.); wp=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
-  fragmentShader: `varying vec3 wp; uniform float step; uniform float fade; uniform vec3 ctr; uniform float axes;
-    float ln(float s){ vec2 c = wp.xy/s; vec2 g = abs(fract(c-.5)-.5)/fwidth(c); return 1.-min(min(g.x,g.y),1.); }
+  fragmentShader: `varying vec3 wp; uniform float fade; uniform vec3 ctr; uniform float axes;
+    float gl1(float s){ vec2 c = wp.xy/s, d = fwidth(c), g = abs(fract(c-.5)-.5)/d; return 1.-min(min(g.x,g.y),1.); }
     void main(){
-      float a1 = ln(step)*.45, a2 = ln(step*10.)*.9;
-      float f = 1.-smoothstep(fade*.35, fade, length(wp.xy-ctr.xy));
-      vec3 col = vec3(.24); float a = max(a1*.55, a2*.75);
-      vec2 d = abs(wp.xy)/fwidth(wp.xy);
-      if (axes>.5) { if (d.y<1.2) { col = vec3(.85,.28,.25); a = 1.; } else if (d.x<1.2) { col = vec3(.3,.75,.32); a = 1.; } }
-      gl_FragColor = vec4(col, a*f);
-      if (gl_FragColor.a < .01) discard; }`
+      vec2 dd = fwidth(wp.xy); float lpp = max(max(dd.x,dd.y),1e-7);
+      float l = log(lpp*12.)/log(10.), s = pow(10., ceil(l)), f = fract(l);
+      float a = max(gl1(s)*(1.-f), gl1(s*10.)) * .42;
+      float dist = length(wp.xy-ctr.xy), fd = 1.-smoothstep(fade*.3, fade, dist);
+      vec3 v = normalize(cameraPosition-wp); float gz = smoothstep(.03,.25,abs(v.z));
+      vec3 col = vec3(.36); a *= fd*gz;
+      if (axes>.5) { float fa = 1.-smoothstep(fade*.6, fade*1.6, dist);
+        float ay = 1.-smoothstep(.6,1.6,abs(wp.y)/max(dd.y,1e-7)), ax = 1.-smoothstep(.6,1.6,abs(wp.x)/max(dd.x,1e-7));
+        if (ay*fa > a) { col = vec3(.86,.33,.3); a = ay*fa*.85; } if (ax*fa > a) { col = vec3(.36,.78,.38); a = ax*fa*.85; } }
+      if (a < .004) discard; gl_FragColor = vec4(col, a); }`
 });
 const grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gridMat);
 grid.scale.set(1e6, 1e6, 1); grid.renderOrder = -1; scene.add(grid);
+const zAxis = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 1)]), new THREE.LineBasicMaterial({ color: 0x4a7dff, transparent: true, opacity: .75 }));
+scene.add(zAxis);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 1.2));
 
 /* ---------- kamera: hedef + yön açısı + yükseklik açısı + uzaklık ---------- */
@@ -262,9 +270,10 @@ function camUpdate() {
   camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
   camera.near = Math.max(0.01, d / 500); camera.far = d * 400; camera.updateProjectionMatrix();
   camera.updateMatrixWorld(true);
-  // ızgara adımı uzaklığa göre: ekranda kabaca 10–100 px aralık
-  const s = [0.1, 0.5, 1, 5, 10, 50, 100, 500, 1000];
-  gridMat.uniforms.step.value = SET.gridAuto ? s.find(v => v * H() / (2 * d * Math.tan(0.305)) > 9) || 1000 : SET.grid;
+  // yakalama adımı: ekranda görünen ince ızgarayla aynı
+  const lpp = 2 * d * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, H());
+  gridMat.uniforms.step.value = SET.gridAuto ? 10 ** Math.ceil(Math.log10(lpp * 12)) : SET.grid;
+  zAxis.scale.set(1, 1, d * 6); zAxis.position.set(0, 0, 0); zAxis.visible = SET.axes;
   gridMat.uniforms.fade.value = d * 6; gridMat.uniforms.ctr.value.copy(t);
 }
 function camTo(to, ms = 380) {
@@ -944,11 +953,13 @@ function drawSketch(sk) {
     const o = P(sk, [0, 0]); if (o[2]) { ctx.fillStyle = COL.sel; ctx.beginPath(); ctx.arc(o[0], o[1], 3.5, 0, TAU); ctx.fill(); }
   }
 }
-function pill(x, y, text) {
-  ctx.font = '600 13px system-ui,sans-serif'; const w = ctx.measureText(text).width + 14;
-  ctx.fillStyle = 'rgba(16,28,50,.92)'; ctx.strokeStyle = '#3d5f9c'; ctx.lineWidth = 1; ctx.setLineDash([]);
-  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 12, w, 24, 6); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + .5);
+// Shapr tarzı ölçü etiketi: beyaz zemin, koyu yazı; rot verilirse çizgiyle aynı yöne döner
+function pill(x, y, text, rot = 0) {
+  ctx.save(); ctx.translate(x, y); if (rot) { if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI; ctx.rotate(rot); }
+  ctx.font = '700 12px system-ui,sans-serif'; const w = ctx.measureText(text).width + 14;
+  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 4; ctx.fillStyle = '#f7f7f7'; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.roundRect(-w / 2, -11, w, 22, 11); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.fillStyle = '#151515'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, .5); ctx.restore();
 }
 function curPoint() { const t = TOOLS[T.id]; return T.pts.length && Object.keys(T.lock).length && t.apply ? t.apply(T.pts, T.cur, T.lock) : T.cur; }
 function drawOverlay() {
@@ -979,7 +990,7 @@ function drawOverlay() {
   drawBodySel(); drawAct(); syncDims();
 }
 function drawBodySel() {
-  ctx.setLineDash([]); ctx.strokeStyle = COL.sel; ctx.lineWidth = 3.5;
+  ctx.setLineDash([]); ctx.strokeStyle = '#2ab7ee'; ctx.lineWidth = 2.5;
   for (const s of BSEL) if (s.k === 'edge') { const c = SH.get(s.b), e = c && c.mi && c.mi.eds.find(q => q.i === s.i); if (!e) continue; ctx.beginPath(); let pen = false; for (const p of e.pts) { const q = scr(p); if (!q[2]) { pen = false; continue; } pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; } ctx.stroke(); }
 }
 
@@ -1283,9 +1294,9 @@ function homeTap(x, y) {
 function actBar() {
   const A = ACT, F = A.F || [];
   const sig = 'act' + A.k + '|' + (A.modes ? A.mode : '') + '|' + F.map(f => f[0]).join();
-  let h = `<span class="ttl">${esc(A.name)}</span>` + F.map(([k, l, u]) => `<label>${l}${u ? ' (' + u + ')' : ''}<input data-a="${k}" inputmode="decimal" autocomplete="off" aria-label="${l}"></label>`).join('');
+  let h = `<span class="ttl">${esc(A.k === 'fillet' || A.k === 'push' ? selInfo() : A.name)}</span>` + F.map(([k, l, u]) => `<label>${l}${u ? ' (' + u + ')' : ''}<input data-a="${k}" inputmode="decimal" autocomplete="off" aria-label="${l}"></label>`).join('');
   if (A.modes) h += A.modes.map(m => `<button class="vb${(A.mode || A.autoMode) === m ? ' on' : ''}" data-m="${esc(m)}">${esc(m)}</button>`).join('');
-  h += '<button class="vb ok" id="aOk" aria-label="Uygula">✓</button><button class="vb" id="aX" aria-label="Vazgeç">✕</button>';
+  h += '<button class="vb" id="aX">Vazgeç <kbd>Esc</kbd></button><button class="vb ok" id="aOk">Tamam <kbd>Enter</kbd></button>';
   return [sig, h];
 }
 function updAct() {
@@ -1305,7 +1316,7 @@ function wireAct() {
 function bodyCtx() {
   const n = new Set(BSEL.map(s => s.b)).size, k = BSEL[0].k;
   const btn = (c, t) => `<button class="vb" data-bc="${c}">${t}</button>`;
-  let h = `<span class="ttl">${k === 'body' ? n + ' gövde' : k === 'face' ? BSEL.length + ' yüzey' : BSEL.length + ' kenar'}</span>`;
+  let h = `<span class="ttl">${esc(selInfo())}</span>`;
   if (k === 'face') h += btn('sketch', 'Çizim') + btn('shell', 'Kabuk');
   if (k === 'body') { h += btn('move', 'Taşı/Döndür') + btn('mirror', 'Ayna') + btn('pattern', 'Desen'); if (n > 1) h += btn('union', 'Birleştir') + btn('subtract', 'Çıkar') + btn('intersect', 'Kesiştir'); h += btn('hide', 'Gizle') + btn('del', 'Sil'); }
   else h += btn('body', 'Gövdeyi seç');
@@ -1319,6 +1330,13 @@ function bodyCmd(c) {
   if (c === 'del') { DOC.bodies = DOC.bodies.filter(b => !ids.includes(b.id)); BSEL = []; commit('Gövde sil'); return; }
   if (c === 'sketch') return newSketch();
   startCmd(c);
+}
+
+function selInfo() {
+  const k = BSEL[0] && BSEL[0].k, n = BSEL.length;
+  if (k === 'edge') { let L = 0; for (const s of BSEL) { const e = SH.get(s.b)?.mi.eds.find(q => q.i === s.i); if (e) for (let i = 1; i < e.pts.length; i++) L += e.pts[i].distanceTo(e.pts[i - 1]); } return n + ' kenar · ' + fmt(L, 1) + ' mm'; }
+  if (k === 'face') return n + ' yüzey';
+  return new Set(BSEL.map(s => s.b)).size + ' gövde';
 }
 
 /* ---------- simgeler (24×24, çizgi) ---------- */
@@ -1480,7 +1498,7 @@ function syncBodies() {
 const PREV = { g: null, hide: null, shape: null };
 function showPrev(shape, hide) {
   clearPrev(false); if (!shape) return;
-  const mi = meshInfo(shape); PREV.g = buildVis(mi, prevMat); PREV.g.renderOrder = 3; scene.add(PREV.g); PREV.hide = hide || null; PREV.shape = shape; syncBodies();
+  const mi = meshInfo(shape); PREV.g = buildVis(mi, hide && hide.length ? bodyMat : prevMat); PREV.g.renderOrder = 3; scene.add(PREV.g); PREV.hide = hide || null; PREV.shape = shape; syncBodies();
 }
 function clearPrev(sync = true) { if (PREV.g) { scene.remove(PREV.g); PREV.g.traverse(o => o.geometry && o.geometry.dispose()); } PREV.g = null; PREV.hide = null; PREV.shape = null; if (sync) syncBodies(); }
 
@@ -1597,12 +1615,23 @@ function setupAct() {
     return;
   }
   if (BSEL[0].k === 'edge') {
-    const c = SH.get(b0), e = c.mi.eds.find(q => q.i === BSEL[0].i), ctr = bboxOf(b0).getCenter(new THREE.Vector3());
-    ACT = { k: 'fillet', name: 'Kenar', base: e.mid.clone(), dir: ctr.sub(e.mid).normalize(), val: 0, modes: ['Yuvarlat', 'Pah'], mode: 'Yuvarlat', F: [['V', 'Ölçü', 'mm']], pos: true,
-      calc(v) { const sh = shapeOf(bodyById(b0)), E = sh.edges, list = BSEL.map(s => E[s.i]), f = x => x.inList(list);
-        return { shape: this.mode === 'Pah' ? sh.chamfer(v, f) : sh.fillet(v, f), target: b0, hide: [b0] }; },
+    const c = SH.get(b0), e = c.mi.eds.find(q => q.i === BSEL[0].i);
+    ACT = { k: 'fillet', name: 'Kenar', base: e.mid.clone(), dir: bevelDir(c.mi, e, bboxOf(b0).getCenter(new THREE.Vector3())), val: 0, modes: ['Yuvarlat', 'Pah'], mode: null, F: [['V', 'Ölçü', 'mm']],
+      get autoMode() { return (this.val || 0) < 0 ? 'Pah' : 'Yuvarlat'; }, set autoMode(x) {},
+      calc(v) { const sh = shapeOf(bodyById(b0)), E = sh.edges, list = BSEL.map(s => E[s.i]), f = x => x.inList(list), pah = (this.mode || this.autoMode) === 'Pah', r = Math.abs(v);
+        return { shape: pah ? sh.chamfer(r, f) : sh.fillet(r, f), target: b0, hide: [b0] }; },
       apply(r) { setBody(r.target, r.shape); } };
   }
+}
+// kenarın iki komşu yüzeyinin normallerinden içeri doğru (açıortay) yön: ok kenara dik durur
+function bevelDir(mi, e, ctr) {
+  const P = mi.pos, I = mi.idx, m = e.mid, tol = 1e-3 + m.length() * 1e-6, ns = [];
+  const v = j => new THREE.Vector3(P[I[j] * 3], P[I[j] * 3 + 1], P[I[j] * 3 + 2]), T = new THREE.Triangle(), q = new THREE.Vector3();
+  for (const g of mi.groups) { for (let t = g.start; t < g.start + g.count; t += 3) { T.set(v(t), v(t + 1), v(t + 2)); T.closestPointToPoint(m, q); if (q.distanceTo(m) < tol) { ns.push(T.getNormal(new THREE.Vector3())); break; } } if (ns.length === 2) break; }
+  const tg = e.pts[e.pts.length - 1].clone().sub(e.pts[0]).normalize();
+  let d = ns.length === 2 ? ns[0].clone().add(ns[1]).negate() : ctr.clone().sub(m);
+  d.addScaledVector(tg, -d.dot(tg)); if (d.lengthSq() < 1e-12) d = ctr.clone().sub(m);
+  return d.normalize();
 }
 // basit sayısal komutlar (alttaki çubukta alanlar + ✓)
 function startCmd(k) {
@@ -1677,46 +1706,62 @@ function actOk() {
 }
 function actCancel() { ACT = null; clearPrev(); BSEL = []; selRegion = null; renderVals(); refreshUI(); dirty(); }
 
-/* ---- ok (çekme tutamağı) ---- */
+/* ---- ok (çekme tutamağı): Shapr gibi çift yönlü ok; ileri ve geri çekilir ---- */
 function arrowGeom() {
   if (!ACT || !ACT.dir) return null;
-  const p0 = ACT.base.clone().addScaledVector(ACT.dir, ACT.val || 0), s0 = scr(p0), s1 = scr(p0.clone().addScaledVector(ACT.dir, 1));
-  if (!s0[2]) return null; let d = [s1[0] - s0[0], s1[1] - s0[1]]; const ppm = Math.hypot(...d) || 1e-6; d = [d[0] / ppm, d[1] / ppm];
-  if (ppm < .02) d = [0, -1]; // ok bize doğru bakıyorsa yukarı çiz
-  const L = 64; return { s0, tip: [s0[0] + d[0] * L, s0[1] + d[1] * L], d, ppm };
+  const s0 = scr(ACT.base), s1 = scr(ACT.base.clone().addScaledVector(ACT.dir, 1)); if (!s0[2]) return null;
+  let d = [s1[0] - s0[0], s1[1] - s0[1]]; const ppm = Math.hypot(...d) || 1e-6; d = [d[0] / ppm, d[1] / ppm];
+  if (ppm < .02) d = [0, -1]; // ok tam bize bakıyorsa ekranda yukarı çiz
+  const v = ACT.val || 0, cur = [s0[0] + d[0] * v * ppm, s0[1] + d[1] * v * ppm];
+  return { s0, cur, d, ppm, v };
+}
+function arrowHead(x, y, dx, dy, sz) {
+  ctx.beginPath(); ctx.moveTo(x + dx * sz, y + dy * sz); ctx.lineTo(x - dy * sz * .62, y + dx * sz * .62); ctx.lineTo(x + dx * sz * .2, y + dy * sz * .2); ctx.lineTo(x + dy * sz * .62, y - dx * sz * .62); ctx.closePath();
+  ctx.fillStyle = '#3b7cff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.stroke(); ctx.fill();
+}
+function actLabel(v) {
+  if (ACT.k === 'fillet') { const m = ACT.mode || (v < 0 ? 'Pah' : 'Yuvarlat'); return (m === 'Pah' ? 'Pah ' : 'R') + fmt(Math.abs(v), 1) + 'mm'; }
+  return fmt(v, 1) + 'mm';
 }
 function drawAct() {
   if (!ACT) return;
   const A = arrowGeom();
   if (A) {
-    ctx.setLineDash([]); ctx.strokeStyle = '#4a8cff'; ctx.fillStyle = '#4a8cff'; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(A.s0[0], A.s0[1]); ctx.lineTo(A.tip[0], A.tip[1]); ctx.stroke();
-    const [dx, dy] = A.d; ctx.beginPath(); ctx.moveTo(A.tip[0] + dx * 12, A.tip[1] + dy * 12); ctx.lineTo(A.tip[0] - dy * 8, A.tip[1] + dx * 8); ctx.lineTo(A.tip[0] + dy * 8, A.tip[1] - dx * 8); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.arc(A.s0[0], A.s0[1], 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(A.tip[0], A.tip[1], 9, 0, TAU); ctx.fill(); ctx.fillStyle = '#4a8cff'; ctx.beginPath(); ctx.arc(A.tip[0], A.tip[1], 5, 0, TAU); ctx.fill();
-    pill(A.tip[0] + A.d[0] * 34, A.tip[1] + A.d[1] * 34, (ACT.k === 'fillet' ? (ACT.mode === 'Pah' ? 'Pah ' : 'R ') : '') + fmt(ACT.val || 0) + ' mm');
+    const [dx, dy] = A.d, ang = Math.atan2(dy, dx);
+    if (Math.abs(A.v * A.ppm) < 6) { // boşta: çift başlı küçük ok
+      arrowHead(A.s0[0] + dx * 7, A.s0[1] + dy * 7, dx, dy, 13); arrowHead(A.s0[0] - dx * 7, A.s0[1] - dy * 7, -dx, -dy, 13);
+      pill(A.s0[0] + dx * 44 - dy * 0, A.s0[1] + dy * 44, actLabel(0), ang);
+    } else { // çekerken: kesikli çizgi + ok ucu + ölçü
+      const sg = A.v < 0 ? -1 : 1; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(A.s0[0], A.s0[1]); ctx.lineTo(A.cur[0], A.cur[1]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(A.s0[0], A.s0[1], 3, 0, TAU); ctx.fill();
+      arrowHead(A.cur[0], A.cur[1], dx * sg, dy * sg, 15);
+      pill((A.s0[0] + A.cur[0]) / 2 - dy * 16, (A.s0[1] + A.cur[1]) / 2 + dx * 16, actLabel(A.v), ang);
+    }
   }
   if (ACT.arrows) { // taşı: X Y Z okları
     const c = ACT.base.clone().add(new THREE.Vector3(ACT.L.X || 0, ACT.L.Y || 0, ACT.L.Z || 0)), s0 = scr(c); if (!s0[2]) return;
     [[1, 0, 0, '#ef4444'], [0, 1, 0, '#22c55e'], [0, 0, 1, '#3b82f6']].forEach(([x, y, z, col]) => {
       const s1 = scr(c.clone().add(new THREE.Vector3(x, y, z))); let d = [s1[0] - s0[0], s1[1] - s0[1]]; const l = Math.hypot(...d); if (l < 1e-6) return; d = [d[0] / l, d[1] / l];
-      const tip = [s0[0] + d[0] * 70, s0[1] + d[1] * 70]; ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3; ctx.setLineDash([]);
-      ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(tip[0], tip[1]); ctx.stroke(); ctx.beginPath(); ctx.arc(tip[0], tip[1], 8, 0, TAU); ctx.fill();
+      const tip = [s0[0] + d[0] * 62, s0[1] + d[1] * 62]; ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(s0[0] + d[0] * 10, s0[1] + d[1] * 10); ctx.lineTo(tip[0], tip[1]); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tip[0] + d[0] * 12, tip[1] + d[1] * 12); ctx.lineTo(tip[0] - d[1] * 6, tip[1] + d[0] * 6); ctx.lineTo(tip[0] + d[1] * 6, tip[1] - d[0] * 6); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
     });
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s0[0], s0[1], 5, 0, TAU); ctx.fill();
   }
 }
 function actHit(x, y) {
-  if (!ACT) return null; const R = SNAPR() + 6;
-  const A = arrowGeom(); if (A && (Math.hypot(x - A.tip[0], y - A.tip[1]) < R || segDist([x, y], A.s0, A.tip) < R * .6)) return { k: 'arrow', v0: ACT.val || 0, A };
+  if (!ACT) return null; const R = SNAPR() + 8;
+  const A = arrowGeom(); if (A && (Math.hypot(x - A.cur[0], y - A.cur[1]) < R + 4 || Math.hypot(x - A.s0[0], y - A.s0[1]) < R + 4)) return { k: 'arrow', v0: ACT.val || 0, A };
   if (ACT.arrows) { const c = ACT.base.clone().add(new THREE.Vector3(ACT.L.X || 0, ACT.L.Y || 0, ACT.L.Z || 0)), s0 = scr(c);
     for (const [ax, v] of [['X', [1, 0, 0]], ['Y', [0, 1, 0]], ['Z', [0, 0, 1]]]) { const s1 = scr(c.clone().add(new THREE.Vector3(...v))); let d = [s1[0] - s0[0], s1[1] - s0[1]]; const ppm = Math.hypot(...d); if (ppm < 1e-6) continue; d = [d[0] / ppm, d[1] / ppm];
-      const tip = [s0[0] + d[0] * 70, s0[1] + d[1] * 70]; if (Math.hypot(x - tip[0], y - tip[1]) < R || segDist([x, y], s0, tip) < R * .6) return { k: 'axis', ax, v0: ACT.L[ax] || 0, A: { d, ppm } }; } }
+      const tip = [s0[0] + d[0] * 62, s0[1] + d[1] * 62]; if (Math.hypot(x - tip[0], y - tip[1]) < R || segDist([x, y], s0, tip) < R * .6) return { k: 'axis', ax, v0: ACT.L[ax] || 0, A: { d, ppm } }; } }
   return null;
 }
 function actDrag(h, x0, y0, x, y) {
   let v = h.v0 + ((x - x0) * h.A.d[0] + (y - y0) * h.A.d[1]) / h.A.ppm;
   if (SET.snap) { const st = Math.max(.1, gridStep() / 5); v = Math.round(v / st) * st; }
-  if (ACT.pos) v = Math.max(0, v);
+  if (ACT.k === 'fillet') ACT.mode = null; // ileri: yuvarlat, geri: pah
   if (h.k === 'axis') ACT.L[h.ax] = v; else ACT.val = v;
   livePrev(); dirty();
 }
@@ -1862,7 +1907,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: fit }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.1 · by Aydın SÖĞÜT', run: () => toast('ascad 4.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
