@@ -1,0 +1,1591 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d1d1d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>ascad</title>
+<style>
+:root{--bg:#1b1b1b;--bar:#1f1f1f;--grp:#2b2b2b;--btn:#2b2b2b;--hov:#3a3a3a;--on:#474747;--kbd:#3b3b3b;--tx:#f2f2f2;--tx2:#a9a9a9;--tx3:#6f6f6f;--ac:#4a8cff;--line:#383838;--r:10px;--safeT:env(safe-area-inset-top,0px);--safeB:env(safe-area-inset-bottom,0px);--safeL:env(safe-area-inset-left,0px);--safeR:env(safe-area-inset-right,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:500 15px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;overscroll-behavior:none;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#app{position:fixed;inset:0}
+#gl,#ov{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#ov{touch-action:none}
+/* üst çubuk */
+#top{position:absolute;left:0;right:0;top:0;height:calc(54px + var(--safeT));padding:var(--safeT) calc(8px + var(--safeR)) 0 calc(8px + var(--safeL));display:flex;align-items:center;gap:4px;background:var(--bar);border-bottom:1px solid #141414;z-index:20}
+#top .tb{height:40px;min-width:40px;padding:0 10px;border-radius:8px;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--tx)}
+#top .tb:hover{background:var(--hov)}
+#top .tb:disabled{color:var(--tx3);cursor:default;background:none}
+#top .logo{width:26px;height:26px}
+#proj{color:var(--tx2);font-weight:500;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top .sep{width:1px;height:28px;background:var(--line);margin:0 6px}
+#mnu{display:flex;gap:2px}
+#share{background:var(--ac);color:#fff;height:38px;padding:0 16px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600}
+#share:hover{background:#5b98ff}
+.sp{flex:1}
+.narrow #mnu,.narrow #top .sep.m{display:none}
+.narrow #share{padding:0 10px}
+.narrow #share span{display:none}
+.wide #bMore{display:none}
+/* raylar */
+.rail{position:absolute;top:calc(64px + var(--safeT));bottom:calc(8px + var(--safeB));display:flex;flex-direction:column;gap:8px;z-index:10;overflow-y:auto;overflow-x:visible;scrollbar-width:none;pointer-events:none;padding-right:4px}
+.rail::-webkit-scrollbar{display:none}
+#rail{left:calc(6px + var(--safeL))}
+#rrail{right:calc(6px + var(--safeR));align-items:flex-end;padding:0 0 0 4px;bottom:auto;max-height:calc(100% - 72px - var(--safeT) - var(--safeB))}
+.grp{display:flex;flex-direction:column;gap:2px;pointer-events:none}
+.grp .row{display:flex;align-items:center;gap:6px;pointer-events:none}
+#rrail .grp .row{flex-direction:row-reverse}
+.ib{position:relative;width:46px;height:46px;border-radius:var(--r);background:var(--btn);display:flex;align-items:center;justify-content:center;pointer-events:auto;flex:none;box-shadow:0 1px 0 rgba(0,0,0,.35)}
+.grp .row:first-child .ib{border-top-left-radius:12px;border-top-right-radius:12px}
+.ib:hover{background:var(--hov)}
+.ib.on{background:var(--on)}
+.ib.on::before{content:"";position:absolute;inset:4px;border-radius:8px;background:#5a5a5a;opacity:.55;z-index:0}
+.ib>*{position:relative;z-index:1}
+.ib:disabled{color:#5d5d5d;cursor:default}
+.ib .tri{position:absolute;right:4px;bottom:4px;width:0;height:0;border-left:6px solid transparent;border-bottom:6px solid #d6d6d6;z-index:1}
+.ib .dot{position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.lab{pointer-events:auto;background:var(--grp);border-radius:7px;padding:6px 9px;display:flex;flex-direction:column;justify-content:center;min-height:40px;box-shadow:0 1px 0 rgba(0,0,0,.35);white-space:nowrap;cursor:pointer}
+.lab b{font-weight:600;font-size:16px;display:flex;align-items:center;gap:6px}
+.lab small{color:var(--tx2);font-size:13px;font-weight:500;margin-top:1px}
+.lab.dis b{color:var(--tx3)}
+kbd{font:500 13px system-ui,sans-serif;background:var(--kbd);color:#cfcfcf;border-radius:4px;padding:2px 6px}
+.nokbd kbd{display:none}
+.hidelab #rail .lab,#rrail .lab,.flyopen #rail .lab{display:none}
+.gap{height:22px;flex:none;display:flex;align-items:center;padding-left:12px;pointer-events:none}
+.gap i{display:block;width:22px;height:2px;background:#3a3a3a;border-radius:2px}
+/* açılır menü (ray yanı) */
+#fly{position:absolute;z-index:15;display:flex;gap:2px;align-items:flex-start}
+#fly[hidden]{display:none}
+.col{display:flex;flex-direction:column;gap:2px;background:#232323;border-radius:12px;padding:4px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.col .row{display:flex;align-items:center;gap:6px}
+.col .ib{background:transparent;box-shadow:none}
+.col .ib:hover{background:var(--hov)}
+.col .lab{box-shadow:none}
+.narrow .col .lab{white-space:normal;max-width:calc(100vw - 190px)}
+.col .lab.soon b{color:var(--tx2)}
+.col .lab.soon small{color:var(--tx3)}
+/* görünüm küpü */
+#cubeW{position:absolute;right:calc(64px + var(--safeR));top:calc(66px + var(--safeT));width:120px;height:96px;z-index:9}
+#cube{position:absolute;left:30px;top:16px;width:60px;height:60px;perspective:none}
+#cube .c{position:absolute;inset:0;transform-style:preserve-3d}
+#cube .f{position:absolute;left:8px;top:8px;width:44px;height:44px;background:#4a4a4a;border:1px solid #2a2a2a;display:flex;align-items:center;justify-content:center;font:600 11px system-ui;color:#e8e8e8;backface-visibility:hidden;cursor:pointer}
+#cube .f:hover{background:#5c5c5c}
+#cubeW .rot{position:absolute;top:0;width:26px;height:26px;border-radius:50%;background:#0c0c0c;color:#fff;display:flex;align-items:center;justify-content:center}
+#cubeW .rot svg{width:16px;height:16px;stroke-width:2.2}
+/* değer çubuğu */
+#vals{position:absolute;left:50%;bottom:calc(14px + var(--safeB));transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:#262626;border-radius:12px;padding:6px;z-index:16;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:calc(100vw - 120px)}
+#vals[hidden]{display:none}
+#vals label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--tx2);padding:0 2px}
+#vals input{width:86px;height:36px;border-radius:8px;border:1px solid #444;background:#1a1a1a;padding:0 8px;font-weight:600;font-size:16px}
+#vals input.lock{border-color:var(--ac);color:#fff;background:#13233f}
+#vals input::placeholder{color:#9a9a9a}
+#vals .vb{height:44px;min-width:44px;border-radius:9px;background:#333;display:flex;align-items:center;justify-content:center;padding:0 10px;gap:4px;font-weight:600}
+#vals .vb.ok{background:var(--ac);color:#fff}
+#hint{position:absolute;left:50%;bottom:calc(80px + var(--safeB));transform:translateX(-50%);background:rgba(20,20,20,.86);color:#dcdcdc;padding:7px 12px;border-radius:9px;font-size:14px;z-index:8;pointer-events:none;max-width:60vw;text-align:center}
+#hint[hidden]{display:none}
+#toast{position:absolute;left:50%;bottom:calc(84px + var(--safeB));transform:translateX(-50%) translateY(20px);background:#eaeaea;color:#111;padding:9px 14px;border-radius:9px;opacity:0;transition:.2s;z-index:40;pointer-events:none;font-weight:600;max-width:86vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%)}
+/* açılır liste (üst menüler) */
+#dd{position:absolute;z-index:30;background:#262626;border-radius:10px;padding:5px;min-width:220px;box-shadow:0 10px 30px rgba(0,0,0,.55);border:1px solid #333;max-height:70vh;overflow:auto}
+#dd[hidden]{display:none}
+#dd button,#dd .h{display:flex;width:100%;align-items:center;gap:10px;padding:9px 10px;border-radius:7px;text-align:left}
+#dd button:hover{background:var(--hov)}
+#dd button:disabled{color:var(--tx3)}
+#dd .h{color:var(--tx2);font-size:12px;padding:8px 10px 4px;text-transform:uppercase;letter-spacing:.04em}
+#dd hr{border:0;border-top:1px solid #383838;margin:4px 6px}
+#dd .k{margin-left:auto;color:var(--tx3);font-size:13px}
+#dd .chk{width:16px;color:var(--ac)}
+/* paneller */
+.pane{position:absolute;z-index:25;top:calc(62px + var(--safeT));background:#232323;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.55);border:1px solid #333;display:flex;flex-direction:column;max-height:calc(100% - 80px - var(--safeT) - var(--safeB));width:min(340px,calc(100vw - 80px))}
+.pane[hidden]{display:none}
+.pane header{display:flex;align-items:center;gap:8px;padding:10px 10px 8px 14px;font-weight:700;font-size:16px}
+.pane header .x{margin-left:auto;width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.pane header .x:hover{background:var(--hov)}
+.pane .body{overflow:auto;padding:0 6px 8px}
+.pane .it{display:flex;align-items:center;gap:6px;padding:4px;border-radius:8px;min-height:44px}
+.pane .it:hover{background:#2c2c2c}
+.pane .it.sel{background:#22324f}
+.pane .it .nm{flex:1;padding:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pane .it .nm small{display:block;color:var(--tx2);font-size:12px}
+.pane .it button.s{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--tx2)}
+.pane .it button.s:hover{background:var(--hov);color:var(--tx)}
+.pane .sec{color:var(--tx2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:10px 10px 4px}
+.pane .empty{color:var(--tx3);padding:8px 10px 12px;font-size:14px}
+#items{left:calc(62px + var(--safeL))}
+#hist{right:calc(62px + var(--safeR))}
+#search{left:50%;transform:translateX(-50%);width:min(440px,calc(100vw - 24px))}
+#search input{margin:0 10px 8px;height:42px;border-radius:9px;border:1px solid #444;background:#1a1a1a;padding:0 12px;font-size:16px}
+/* ölçü kartı */
+#meas{position:absolute;left:50%;transform:translateX(-50%);top:calc(110px + var(--safeT));z-index:12;background:#262626;border-radius:10px;padding:8px 12px;box-shadow:0 6px 20px rgba(0,0,0,.5);font-size:14px;display:grid;grid-template-columns:auto auto;gap:3px 14px}
+#meas[hidden]{display:none}
+#meas span{color:var(--tx2)}
+#meas b{font-weight:700;text-align:right}
+/* ölçü kutucukları (çizim üstünde) */
+#dims{position:absolute;inset:0;pointer-events:none;z-index:7}
+#dims input{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);width:76px;height:30px;border-radius:7px;border:1px solid #3d5f9c;background:rgba(18,30,52,.92);color:#fff;text-align:center;font-weight:700;font-size:14px;padding:0 4px}
+#dims input:focus{border-color:var(--ac);background:#0e1d38;width:96px}
+/* yükleme */
+#load{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:100}
+#load[hidden]{display:none}
+#load .logo{width:96px;height:96px}
+#load h1{margin:0;font-size:26px;letter-spacing:.02em}
+#load p{margin:0;color:var(--tx2);font-size:14px}
+#lerr{color:#ff8a8a}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.narrow .ib{width:42px;height:42px}.narrow .rail{gap:6px}.narrow .gap{height:12px}.narrow .lab{min-height:36px;padding:4px 8px}.narrow .lab b{font-size:15px}.narrow .lab small{font-size:12px}.narrow #hint{max-width:calc(100vw - 130px);font-size:13px}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <canvas id="ov" aria-label="Çizim alanı"></canvas>
+  <div id="dims"></div>
+  <header id="top">
+    <button class="tb" id="bBack" title="Projeler" aria-label="Projeler"><svg class="i" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button>
+    <svg class="logo" viewBox="3 1 94 94" aria-hidden="true"><defs><linearGradient id="lAk2" gradientUnits="userSpaceOnUse" x1="40.74" y1="44.22" x2="35.26" y2="41.78"><stop offset="0" stop-color="#5a2e14"/><stop offset=".35" stop-color="#fbe0c6"/><stop offset=".6" stop-color="#e3a372"/><stop offset="1" stop-color="#a8622e"/></linearGradient><linearGradient id="lBk2" gradientUnits="userSpaceOnUse" x1="64.74" y1="41.78" x2="59.26" y2="44.22"><stop offset="0" stop-color="#5a2e14"/><stop offset=".35" stop-color="#fbe0c6"/><stop offset=".6" stop-color="#e3a372"/><stop offset="1" stop-color="#a8622e"/></linearGradient><linearGradient id="sqk2" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2="92"><stop offset="0" stop-color="#e3a372"/><stop offset=".45" stop-color="#a8622e"/><stop offset="1" stop-color="#5a2e14"/></linearGradient><radialGradient id="hdk2" gradientUnits="userSpaceOnUse" cx="48" cy="13" r="8"><stop offset="0" stop-color="#fbe0c6"/><stop offset=".55" stop-color="#e3a372"/><stop offset="1" stop-color="#5a2e14"/></radialGradient><linearGradient id="knk2" x1="0" x2="1"><stop offset="0" stop-color="#5a2e14"/><stop offset=".4" stop-color="#fbe0c6"/><stop offset="1" stop-color="#a8622e"/></linearGradient></defs><circle cx="50" cy="50" r="42" fill="none" stroke="#a8622e" stroke-width=".9" opacity=".45"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#a8622e" stroke-width=".5" opacity=".35"/><path d="M50.00 8.00 L50.00 13.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M53.66 8.16 L53.50 9.95" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M57.29 8.64 L56.77 11.59" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M60.87 9.43 L60.40 11.17" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M64.36 10.53 L63.34 13.35" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M67.75 11.94 L66.99 13.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M71.00 13.63 L69.50 16.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M74.09 15.60 L73.06 17.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M77.00 17.83 L75.07 20.12" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M79.70 20.30 L78.43 21.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M82.17 23.00 L79.88 24.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M84.40 25.91 L82.93 26.94" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M86.37 29.00 L83.77 30.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M88.06 32.25 L86.43 33.01" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M89.47 35.64 L86.65 36.66" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M90.57 39.13 L88.83 39.60" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.36 42.71 L88.41 43.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.84 46.34 L90.05 46.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M92.00 50.00 L87.00 50.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M91.84 53.66 L90.05 53.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.36 57.29 L88.41 56.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M90.57 60.87 L88.83 60.40" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M89.47 64.36 L86.65 63.34" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M88.06 67.75 L86.43 66.99" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M86.37 71.00 L83.77 69.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M84.40 74.09 L82.93 73.06" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M82.17 77.00 L79.88 75.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M79.70 79.70 L78.43 78.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M77.00 82.17 L75.07 79.88" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M74.09 84.40 L73.06 82.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M71.00 86.37 L69.50 83.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M67.75 88.06 L66.99 86.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M64.36 89.47 L63.34 86.65" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M60.87 90.57 L60.40 88.83" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M57.29 91.36 L56.77 88.41" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M53.66 91.84 L53.50 90.05" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M50.00 92.00 L50.00 87.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M46.34 91.84 L46.50 90.05" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M42.71 91.36 L43.23 88.41" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M39.13 90.57 L39.60 88.83" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M35.64 89.47 L36.66 86.65" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M32.25 88.06 L33.01 86.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M29.00 86.37 L30.50 83.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M25.91 84.40 L26.94 82.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M23.00 82.17 L24.93 79.88" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M20.30 79.70 L21.57 78.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M17.83 77.00 L20.12 75.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M15.60 74.09 L17.07 73.06" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M13.63 71.00 L16.23 69.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M11.94 67.75 L13.57 66.99" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M10.53 64.36 L13.35 63.34" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M9.43 60.87 L11.17 60.40" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.64 57.29 L11.59 56.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.16 53.66 L9.95 53.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.00 50.00 L13.00 50.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M8.16 46.34 L9.95 46.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.64 42.71 L11.59 43.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M9.43 39.13 L11.17 39.60" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M10.53 35.64 L13.35 36.66" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M11.94 32.25 L13.57 33.01" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M13.63 29.00 L16.23 30.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M15.60 25.91 L17.07 26.94" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M17.83 23.00 L20.12 24.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M20.30 20.30 L21.57 21.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M23.00 17.83 L24.93 20.12" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M25.91 15.60 L26.94 17.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M29.00 13.63 L30.50 16.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M32.25 11.94 L33.01 13.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M35.64 10.53 L36.66 13.35" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M39.13 9.43 L39.60 11.17" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M42.71 8.64 L43.23 11.59" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M46.34 8.16 L46.50 9.95" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M12.00 53.00 L50.00 91.00 L88.00 53.00 L82.91 47.91 L50.00 80.82 L17.09 47.91Z" fill="url(#sqk2)" stroke="#3d1d0b" stroke-width=".6" stroke-linejoin="miter"/><path d="M12.6 53.6 L50 90.2 L87.4 53.6" fill="none" stroke="#fbe0c6" stroke-width=".7" opacity=".8"/><path d="M47.30 88.30 l-0.00 0" /><path d="M47.65 87.95 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 47.30 88.30)"/><path d="M52.70 88.30 l0.00 0" /><path d="M52.35 87.95 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 52.70 88.30)"/><path d="M44.60 85.60 l-0.00 0" /><path d="M44.95 85.25 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 44.60 85.60)"/><path d="M55.40 85.60 l0.00 0" /><path d="M55.05 85.25 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 55.40 85.60)"/><path d="M41.90 82.90 l-0.00 0" /><path d="M42.25 82.55 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 41.90 82.90)"/><path d="M58.10 82.90 l0.00 0" /><path d="M57.75 82.55 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 58.10 82.90)"/><path d="M39.20 80.20 l-0.00 0" /><path d="M39.55 79.85 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 39.20 80.20)"/><path d="M60.80 80.20 l0.00 0" /><path d="M60.45 79.85 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 60.80 80.20)"/><path d="M36.50 77.50 l-0.00 0" /><path d="M36.85 77.15 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 36.50 77.50)"/><path d="M63.50 77.50 l0.00 0" /><path d="M63.15 77.15 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 63.50 77.50)"/><path d="M33.80 74.80 l-0.00 0" /><path d="M34.15 74.45 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 33.80 74.80)"/><path d="M66.20 74.80 l0.00 0" /><path d="M65.85 74.45 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 66.20 74.80)"/><path d="M31.10 72.10 l-0.00 0" /><path d="M31.45 71.75 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 31.10 72.10)"/><path d="M68.90 72.10 l0.00 0" /><path d="M68.55 71.75 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 68.90 72.10)"/><path d="M28.40 69.40 l-0.00 0" /><path d="M28.75 69.05 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 28.40 69.40)"/><path d="M71.60 69.40 l0.00 0" /><path d="M71.25 69.05 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 71.60 69.40)"/><path d="M25.70 66.70 l-0.00 0" /><path d="M26.05 66.35 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 25.70 66.70)"/><path d="M74.30 66.70 l0.00 0" /><path d="M73.95 66.35 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 74.30 66.70)"/><path d="M23.00 64.00 l-0.00 0" /><path d="M23.35 63.65 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 23.00 64.00)"/><path d="M77.00 64.00 l0.00 0" /><path d="M76.65 63.65 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 77.00 64.00)"/><path d="M20.30 61.30 l-0.00 0" /><path d="M20.65 60.95 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 20.30 61.30)"/><path d="M79.70 61.30 l0.00 0" /><path d="M79.35 60.95 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 79.70 61.30)"/><path d="M17.60 58.60 l-0.00 0" /><path d="M17.95 58.25 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 17.60 58.60)"/><path d="M82.40 58.60 l0.00 0" /><path d="M82.05 58.25 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 82.40 58.60)"/><path d="M14.90 55.90 l-0.00 0" /><path d="M15.25 55.55 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 14.90 55.90)"/><path d="M85.10 55.90 l0.00 0" /><path d="M84.75 55.55 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 85.10 55.90)"/><path d="M50.00 50.00 L50.00 37.00 L52.60 50.00Z" fill="#fbe0c6"/><path d="M50.00 50.00 L50.00 37.00 L47.40 50.00Z" fill="#a8622e"/><path d="M50.00 50.00 L55.30 44.70 L51.34 51.34Z" fill="#e3a372"/><path d="M50.00 50.00 L55.30 44.70 L48.66 48.66Z" fill="#5a2e14"/><path d="M50.00 50.00 L63.00 50.00 L50.00 52.60Z" fill="#fbe0c6"/><path d="M50.00 50.00 L63.00 50.00 L50.00 47.40Z" fill="#a8622e"/><path d="M50.00 50.00 L55.30 55.30 L48.66 51.34Z" fill="#e3a372"/><path d="M50.00 50.00 L55.30 55.30 L51.34 48.66Z" fill="#5a2e14"/><path d="M50.00 50.00 L50.00 63.00 L47.40 50.00Z" fill="#fbe0c6"/><path d="M50.00 50.00 L50.00 63.00 L52.60 50.00Z" fill="#a8622e"/><path d="M50.00 50.00 L44.70 55.30 L48.66 48.66Z" fill="#e3a372"/><path d="M50.00 50.00 L44.70 55.30 L51.34 51.34Z" fill="#5a2e14"/><path d="M50.00 50.00 L37.00 50.00 L50.00 47.40Z" fill="#fbe0c6"/><path d="M50.00 50.00 L37.00 50.00 L50.00 52.60Z" fill="#a8622e"/><path d="M50.00 50.00 L44.70 44.70 L51.34 48.66Z" fill="#e3a372"/><path d="M50.00 50.00 L44.70 44.70 L48.66 51.34Z" fill="#5a2e14"/><circle cx="50" cy="50" r="1.6" fill="#3d1d0b"/><circle cx="50" cy="50" r=".7" fill="#fbe0c6"/><path d="M47.26 14.78 L24.63 69.39 L27.37 70.61 L52.74 17.22Z" fill="url(#lAk2)" stroke="#3d1d0b" stroke-width=".5"/><path d="M47.26 17.22 L72.63 70.61 L75.37 69.39 L52.74 14.78Z" fill="url(#lBk2)" stroke="#3d1d0b" stroke-width=".5"/><path d="M24.6 69.4 L27.4 70.6 L26.4 73.2 L24.0 72.2Z" fill="#5a2e14"/><path d="M24.4 72.4 L26.2 73.2 L23.2 81.5Z" fill="#c9ced6" stroke="#5b636e" stroke-width=".35"/><path d="M72.6 70.6 L75.4 69.4 L76.6 72.2 L73.8 73.4Z" fill="#5a2e14"/><path d="M73.5 72.6 L76.3 71.5 L77.6 74.4 L74.9 75.5Z" fill="#e3a372" stroke="#3d1d0b" stroke-width=".35"/><path d="M75 75.3 L77.4 74.4 L77.6 81.5Z" fill="#3a3f47"/><rect x="47.9" y="1.8" width="4.2" height="7.4" rx="1.2" fill="url(#knk2)" stroke="#3d1d0b" stroke-width=".45"/><path d="M48.2 3.2 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 4.6 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 6.0 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 7.4 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><circle cx="50" cy="15" r="6.4" fill="url(#hdk2)" stroke="#3d1d0b" stroke-width=".6"/><circle cx="50" cy="15" r="2.3" fill="#5a2e14"/><circle cx="49.3" cy="14.3" r=".8" fill="#fbe0c6"/><path d="M85 20.8 Q85.896 23.104 88.2 24 Q85.896 24.896 85 27.2 Q84.104 24.896 81.8 24 Q84.104 23.104 85 20.8Z" fill="#e3a372" opacity="1"/><path d="M15 23.7 Q15.644 25.356 17.3 26 Q15.644 26.644 15 28.3 Q14.356 26.644 12.7 26 Q14.356 25.356 15 23.7Z" fill="#e3a372" opacity="0.8"/></svg>
+
+    <button class="tb" id="proj" title="Projeyi yeniden adlandır"><span id="projN">Adsız Proje</span><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M6 9l6 6 6-6"/></svg></button>
+    <span class="sep m"></span>
+    <nav id="mnu" aria-label="Ana menü"></nav>
+    <span class="sep m"></span>
+    <button class="tb" id="bUndo" title="Geri al" aria-label="Geri al" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 010 12h-3"/></svg></button>
+    <button class="tb" id="bRedo" title="İleri al" aria-label="İleri al" disabled><svg class="i" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 000 12h3"/></svg></button>
+    <span class="sp"></span>
+    <button id="share"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></svg><span>Paylaş</span></button>
+    <button class="tb" id="bMore" title="Menü" aria-label="Menü"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  </header>
+  <nav id="rail" class="rail" aria-label="Komutlar"></nav>
+  <nav id="rrail" class="rail" aria-label="Görünüm"></nav>
+  <div id="fly" hidden></div>
+  <div id="cubeW">
+    <button class="rot" id="rotL" style="left:0" title="Sola çevir" aria-label="Görünümü sola çevir"><svg class="i" viewBox="0 0 24 24"><path d="M4 13a8 8 0 1 0 3-6.2"/><path d="M4 4v5h5"/></svg></button>
+    <button class="rot" id="rotR" style="right:0" title="Sağa çevir" aria-label="Görünümü sağa çevir"><svg class="i" viewBox="0 0 24 24"><path d="M20 13a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg></button>
+    <div id="cube" aria-label="Görünüm küpü"><div class="c" id="cubeC"></div></div>
+  </div>
+  <div id="hint" hidden></div>
+  <div id="meas" hidden></div>
+  <div id="vals" hidden></div>
+  <section id="items" class="pane" hidden aria-label="Öğeler"><header>Öğeler<button class="x" data-close="items" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="itemsB"></div></section>
+  <section id="hist" class="pane" hidden aria-label="Geçmiş"><header>Geçmiş<button class="x" data-close="hist" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="body" id="histB"></div></section>
+  <section id="search" class="pane" hidden aria-label="Komut ara"><header>Ara<button class="x" data-close="search" aria-label="Kapat"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><input id="sq" type="search" placeholder="Komut adı yaz…" aria-label="Komut ara" autocomplete="off"><div class="body" id="searchB"></div></section>
+  <div id="dd" hidden role="menu"></div>
+  <div id="toast" role="status"></div>
+  <input type="file" id="fOpen" accept=".json,.ascad,application/json" hidden>
+  <div id="load"><svg class="logo" viewBox="3 1 94 94" aria-hidden="true"><defs><linearGradient id="lAk2" gradientUnits="userSpaceOnUse" x1="40.74" y1="44.22" x2="35.26" y2="41.78"><stop offset="0" stop-color="#5a2e14"/><stop offset=".35" stop-color="#fbe0c6"/><stop offset=".6" stop-color="#e3a372"/><stop offset="1" stop-color="#a8622e"/></linearGradient><linearGradient id="lBk2" gradientUnits="userSpaceOnUse" x1="64.74" y1="41.78" x2="59.26" y2="44.22"><stop offset="0" stop-color="#5a2e14"/><stop offset=".35" stop-color="#fbe0c6"/><stop offset=".6" stop-color="#e3a372"/><stop offset="1" stop-color="#a8622e"/></linearGradient><linearGradient id="sqk2" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2="92"><stop offset="0" stop-color="#e3a372"/><stop offset=".45" stop-color="#a8622e"/><stop offset="1" stop-color="#5a2e14"/></linearGradient><radialGradient id="hdk2" gradientUnits="userSpaceOnUse" cx="48" cy="13" r="8"><stop offset="0" stop-color="#fbe0c6"/><stop offset=".55" stop-color="#e3a372"/><stop offset="1" stop-color="#5a2e14"/></radialGradient><linearGradient id="knk2" x1="0" x2="1"><stop offset="0" stop-color="#5a2e14"/><stop offset=".4" stop-color="#fbe0c6"/><stop offset="1" stop-color="#a8622e"/></linearGradient></defs><circle cx="50" cy="50" r="42" fill="none" stroke="#a8622e" stroke-width=".9" opacity=".45"/><circle cx="50" cy="50" r="38.5" fill="none" stroke="#a8622e" stroke-width=".5" opacity=".35"/><path d="M50.00 8.00 L50.00 13.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M53.66 8.16 L53.50 9.95" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M57.29 8.64 L56.77 11.59" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M60.87 9.43 L60.40 11.17" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M64.36 10.53 L63.34 13.35" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M67.75 11.94 L66.99 13.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M71.00 13.63 L69.50 16.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M74.09 15.60 L73.06 17.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M77.00 17.83 L75.07 20.12" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M79.70 20.30 L78.43 21.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M82.17 23.00 L79.88 24.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M84.40 25.91 L82.93 26.94" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M86.37 29.00 L83.77 30.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M88.06 32.25 L86.43 33.01" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M89.47 35.64 L86.65 36.66" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M90.57 39.13 L88.83 39.60" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.36 42.71 L88.41 43.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.84 46.34 L90.05 46.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M92.00 50.00 L87.00 50.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M91.84 53.66 L90.05 53.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M91.36 57.29 L88.41 56.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M90.57 60.87 L88.83 60.40" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M89.47 64.36 L86.65 63.34" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M88.06 67.75 L86.43 66.99" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M86.37 71.00 L83.77 69.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M84.40 74.09 L82.93 73.06" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M82.17 77.00 L79.88 75.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M79.70 79.70 L78.43 78.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M77.00 82.17 L75.07 79.88" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M74.09 84.40 L73.06 82.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M71.00 86.37 L69.50 83.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M67.75 88.06 L66.99 86.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M64.36 89.47 L63.34 86.65" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M60.87 90.57 L60.40 88.83" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M57.29 91.36 L56.77 88.41" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M53.66 91.84 L53.50 90.05" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M50.00 92.00 L50.00 87.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M46.34 91.84 L46.50 90.05" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M42.71 91.36 L43.23 88.41" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M39.13 90.57 L39.60 88.83" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M35.64 89.47 L36.66 86.65" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M32.25 88.06 L33.01 86.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M29.00 86.37 L30.50 83.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M25.91 84.40 L26.94 82.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M23.00 82.17 L24.93 79.88" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M20.30 79.70 L21.57 78.43" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M17.83 77.00 L20.12 75.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M15.60 74.09 L17.07 73.06" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M13.63 71.00 L16.23 69.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M11.94 67.75 L13.57 66.99" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M10.53 64.36 L13.35 63.34" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M9.43 60.87 L11.17 60.40" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.64 57.29 L11.59 56.77" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.16 53.66 L9.95 53.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.00 50.00 L13.00 50.00" stroke="#a8622e" stroke-width="0.8" opacity=".5"/><path d="M8.16 46.34 L9.95 46.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M8.64 42.71 L11.59 43.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M9.43 39.13 L11.17 39.60" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M10.53 35.64 L13.35 36.66" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M11.94 32.25 L13.57 33.01" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M13.63 29.00 L16.23 30.50" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M15.60 25.91 L17.07 26.94" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M17.83 23.00 L20.12 24.93" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M20.30 20.30 L21.57 21.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M23.00 17.83 L24.93 20.12" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M25.91 15.60 L26.94 17.07" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M29.00 13.63 L30.50 16.23" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M32.25 11.94 L33.01 13.57" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M35.64 10.53 L36.66 13.35" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M39.13 9.43 L39.60 11.17" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M42.71 8.64 L43.23 11.59" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M46.34 8.16 L46.50 9.95" stroke="#a8622e" stroke-width="0.45" opacity=".5"/><path d="M12.00 53.00 L50.00 91.00 L88.00 53.00 L82.91 47.91 L50.00 80.82 L17.09 47.91Z" fill="url(#sqk2)" stroke="#3d1d0b" stroke-width=".6" stroke-linejoin="miter"/><path d="M12.6 53.6 L50 90.2 L87.4 53.6" fill="none" stroke="#fbe0c6" stroke-width=".7" opacity=".8"/><path d="M47.30 88.30 l-0.00 0" /><path d="M47.65 87.95 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 47.30 88.30)"/><path d="M52.70 88.30 l0.00 0" /><path d="M52.35 87.95 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 52.70 88.30)"/><path d="M44.60 85.60 l-0.00 0" /><path d="M44.95 85.25 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 44.60 85.60)"/><path d="M55.40 85.60 l0.00 0" /><path d="M55.05 85.25 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 55.40 85.60)"/><path d="M41.90 82.90 l-0.00 0" /><path d="M42.25 82.55 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 41.90 82.90)"/><path d="M58.10 82.90 l0.00 0" /><path d="M57.75 82.55 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 58.10 82.90)"/><path d="M39.20 80.20 l-0.00 0" /><path d="M39.55 79.85 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 39.20 80.20)"/><path d="M60.80 80.20 l0.00 0" /><path d="M60.45 79.85 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 60.80 80.20)"/><path d="M36.50 77.50 l-0.00 0" /><path d="M36.85 77.15 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 36.50 77.50)"/><path d="M63.50 77.50 l0.00 0" /><path d="M63.15 77.15 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 63.50 77.50)"/><path d="M33.80 74.80 l-0.00 0" /><path d="M34.15 74.45 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 33.80 74.80)"/><path d="M66.20 74.80 l0.00 0" /><path d="M65.85 74.45 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 66.20 74.80)"/><path d="M31.10 72.10 l-0.00 0" /><path d="M31.45 71.75 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 31.10 72.10)"/><path d="M68.90 72.10 l0.00 0" /><path d="M68.55 71.75 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 68.90 72.10)"/><path d="M28.40 69.40 l-0.00 0" /><path d="M28.75 69.05 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 28.40 69.40)"/><path d="M71.60 69.40 l0.00 0" /><path d="M71.25 69.05 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 71.60 69.40)"/><path d="M25.70 66.70 l-0.00 0" /><path d="M26.05 66.35 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 25.70 66.70)"/><path d="M74.30 66.70 l0.00 0" /><path d="M73.95 66.35 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 74.30 66.70)"/><path d="M23.00 64.00 l-0.00 0" /><path d="M23.35 63.65 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 23.00 64.00)"/><path d="M77.00 64.00 l0.00 0" /><path d="M76.65 63.65 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 77.00 64.00)"/><path d="M20.30 61.30 l-0.00 0" /><path d="M20.65 60.95 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 20.30 61.30)"/><path d="M79.70 61.30 l0.00 0" /><path d="M79.35 60.95 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 79.70 61.30)"/><path d="M17.60 58.60 l-0.00 0" /><path d="M17.95 58.25 l-2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 17.60 58.60)"/><path d="M82.40 58.60 l0.00 0" /><path d="M82.05 58.25 l2.40 -2.40" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 82.40 58.60)"/><path d="M14.90 55.90 l-0.00 0" /><path d="M15.25 55.55 l-1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(90 14.90 55.90)"/><path d="M85.10 55.90 l0.00 0" /><path d="M84.75 55.55 l1.56 -1.56" stroke="#3d1d0b" stroke-width=".45" opacity=".75" transform="rotate(-90 85.10 55.90)"/><path d="M50.00 50.00 L50.00 37.00 L52.60 50.00Z" fill="#fbe0c6"/><path d="M50.00 50.00 L50.00 37.00 L47.40 50.00Z" fill="#a8622e"/><path d="M50.00 50.00 L55.30 44.70 L51.34 51.34Z" fill="#e3a372"/><path d="M50.00 50.00 L55.30 44.70 L48.66 48.66Z" fill="#5a2e14"/><path d="M50.00 50.00 L63.00 50.00 L50.00 52.60Z" fill="#fbe0c6"/><path d="M50.00 50.00 L63.00 50.00 L50.00 47.40Z" fill="#a8622e"/><path d="M50.00 50.00 L55.30 55.30 L48.66 51.34Z" fill="#e3a372"/><path d="M50.00 50.00 L55.30 55.30 L51.34 48.66Z" fill="#5a2e14"/><path d="M50.00 50.00 L50.00 63.00 L47.40 50.00Z" fill="#fbe0c6"/><path d="M50.00 50.00 L50.00 63.00 L52.60 50.00Z" fill="#a8622e"/><path d="M50.00 50.00 L44.70 55.30 L48.66 48.66Z" fill="#e3a372"/><path d="M50.00 50.00 L44.70 55.30 L51.34 51.34Z" fill="#5a2e14"/><path d="M50.00 50.00 L37.00 50.00 L50.00 47.40Z" fill="#fbe0c6"/><path d="M50.00 50.00 L37.00 50.00 L50.00 52.60Z" fill="#a8622e"/><path d="M50.00 50.00 L44.70 44.70 L51.34 48.66Z" fill="#e3a372"/><path d="M50.00 50.00 L44.70 44.70 L48.66 51.34Z" fill="#5a2e14"/><circle cx="50" cy="50" r="1.6" fill="#3d1d0b"/><circle cx="50" cy="50" r=".7" fill="#fbe0c6"/><path d="M47.26 14.78 L24.63 69.39 L27.37 70.61 L52.74 17.22Z" fill="url(#lAk2)" stroke="#3d1d0b" stroke-width=".5"/><path d="M47.26 17.22 L72.63 70.61 L75.37 69.39 L52.74 14.78Z" fill="url(#lBk2)" stroke="#3d1d0b" stroke-width=".5"/><path d="M24.6 69.4 L27.4 70.6 L26.4 73.2 L24.0 72.2Z" fill="#5a2e14"/><path d="M24.4 72.4 L26.2 73.2 L23.2 81.5Z" fill="#c9ced6" stroke="#5b636e" stroke-width=".35"/><path d="M72.6 70.6 L75.4 69.4 L76.6 72.2 L73.8 73.4Z" fill="#5a2e14"/><path d="M73.5 72.6 L76.3 71.5 L77.6 74.4 L74.9 75.5Z" fill="#e3a372" stroke="#3d1d0b" stroke-width=".35"/><path d="M75 75.3 L77.4 74.4 L77.6 81.5Z" fill="#3a3f47"/><rect x="47.9" y="1.8" width="4.2" height="7.4" rx="1.2" fill="url(#knk2)" stroke="#3d1d0b" stroke-width=".45"/><path d="M48.2 3.2 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 4.6 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 6.0 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><path d="M48.2 7.4 H51.8" stroke="#3d1d0b" stroke-width=".4" opacity=".7"/><circle cx="50" cy="15" r="6.4" fill="url(#hdk2)" stroke="#3d1d0b" stroke-width=".6"/><circle cx="50" cy="15" r="2.3" fill="#5a2e14"/><circle cx="49.3" cy="14.3" r=".8" fill="#fbe0c6"/><path d="M85 20.8 Q85.896 23.104 88.2 24 Q85.896 24.896 85 27.2 Q84.104 24.896 81.8 24 Q84.104 23.104 85 20.8Z" fill="#e3a372" opacity="1"/><path d="M15 23.7 Q15.644 25.356 17.3 26 Q15.644 26.644 15 28.3 Q14.356 26.644 12.7 26 Q14.356 25.356 15 23.7Z" fill="#e3a372" opacity="0.8"/></svg>
+<h1>ascad</h1><p id="lmsg">Yükleniyor…</p><p id="lerr" hidden></p><p style="color:#6f6f6f;font-size:12px">by Aydın SÖĞÜT</p></div>
+</div>
+<script>
+window.__loadFail = function (m) { var e = document.getElementById('lerr'); e.hidden = false; e.textContent = m; document.getElementById('lmsg').hidden = true; };
+window.addEventListener('error', function (e) { if (!document.getElementById('load').hidden) window.__loadFail('Hata: ' + (e.message || 'betik yüklenemedi')); });
+</script>
+<script type="module">
+/* ascad 4 · by Aydın SÖĞÜT — çekirdek: yükleyici, sahne, kamera, ızgara, görünüm küpü */
+const PK = async (name, file) => {
+  const el = document.getElementById('pk-' + name);
+  if (!el) return new URL(file, location.href).href;
+  const raw = Uint8Array.from(atob(el.textContent.replace(/\s+/g, '')), c => c.charCodeAt(0)); el.remove();
+  // shortcut: DecompressionStream olmayan çok eski tarayıcıda açılmaz; gerekirse eski sürümdeki JS gunzip geri eklenir
+  const b = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return URL.createObjectURL(new Blob([b], { type: 'text/javascript' }));
+};
+let THREE;
+try { THREE = await import(await PK('three', 'three.module.js')); }
+catch (e) { window.__loadFail('3D kütüphanesi açılamadı: ' + (e.message || e)); throw e; }
+
+const $ = s => document.querySelector(s);
+const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString('tr-TR');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const toast = (m, ms = 2400) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), ms); };
+const TAU = Math.PI * 2;
+
+/* ---------- sahne ---------- */
+const gl = $('#gl'), ov = $('#ov'), ctx = ov.getContext('2d');
+const renderer = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x1b1b1b, 1);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.5, 200000);
+
+// Sonsuz ızgara: ince çizgi her adımda, kalın her 10 adımda; uzakta solar. X kırmızı, Y yeşil eksen.
+const gridMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, extensions: { derivatives: true },
+  uniforms: { step: { value: 5 }, fade: { value: 2000 }, ctr: { value: new THREE.Vector3() }, axes: { value: 1 } },
+  vertexShader: `varying vec3 wp; void main(){ vec4 w = modelMatrix*vec4(position,1.); wp=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
+  fragmentShader: `varying vec3 wp; uniform float step; uniform float fade; uniform vec3 ctr; uniform float axes;
+    float ln(float s){ vec2 c = wp.xy/s; vec2 g = abs(fract(c-.5)-.5)/fwidth(c); return 1.-min(min(g.x,g.y),1.); }
+    void main(){
+      float a1 = ln(step)*.45, a2 = ln(step*10.)*.9;
+      float f = 1.-smoothstep(fade*.35, fade, length(wp.xy-ctr.xy));
+      vec3 col = vec3(.24); float a = max(a1*.55, a2*.75);
+      vec2 d = abs(wp.xy)/fwidth(wp.xy);
+      if (axes>.5) { if (d.y<1.2) { col = vec3(.85,.28,.25); a = 1.; } else if (d.x<1.2) { col = vec3(.3,.75,.32); a = 1.; } }
+      gl_FragColor = vec4(col, a*f);
+      if (gl_FragColor.a < .01) discard; }`
+});
+const grid = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), gridMat);
+grid.scale.set(1e6, 1e6, 1); grid.renderOrder = -1; scene.add(grid);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 1.2));
+
+/* ---------- kamera: hedef + yön açısı + yükseklik açısı + uzaklık ---------- */
+const cam = { t: new THREE.Vector3(0, 0, 0), az: -Math.PI / 3, el: Math.PI / 6, d: 260 };
+let anim = null;
+function camUpdate() {
+  const { az, el, d, t } = cam, ce = Math.cos(el);
+  const back = new THREE.Vector3(ce * Math.cos(az), ce * Math.sin(az), Math.sin(el));
+  const right = new THREE.Vector3(-Math.sin(az), Math.cos(az), 0);
+  const up = new THREE.Vector3().crossVectors(back, right);
+  camera.position.copy(t).addScaledVector(back, d);
+  camera.matrix.makeBasis(right, up, back).setPosition(camera.position);
+  camera.matrix.decompose(camera.position, camera.quaternion, camera.scale);
+  camera.near = Math.max(0.01, d / 500); camera.far = d * 400; camera.updateProjectionMatrix();
+  camera.updateMatrixWorld(true);
+  // ızgara adımı uzaklığa göre: ekranda kabaca 10–100 px aralık
+  const s = [0.1, 0.5, 1, 5, 10, 50, 100, 500, 1000];
+  gridMat.uniforms.step.value = SET.gridAuto ? s.find(v => v * H() / (2 * d * Math.tan(0.305)) > 9) || 1000 : SET.grid;
+  gridMat.uniforms.fade.value = d * 6; gridMat.uniforms.ctr.value.copy(t);
+}
+function camTo(to, ms = 380) {
+  const fr = { ...cam, t: cam.t.clone() }; let da = (to.az ?? fr.az) - fr.az;
+  da = ((da + Math.PI) % TAU + TAU) % TAU - Math.PI; // kısa yoldan dön
+  const t0 = performance.now();
+  anim = () => {
+    const k = Math.min(1, (performance.now() - t0) / ms), e = k < .5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+    cam.az = fr.az + da * e; if (to.el != null) cam.el = fr.el + (to.el - fr.el) * e;
+    if (to.d) cam.d = fr.d + (to.d - fr.d) * e; if (to.t) cam.t.lerpVectors(fr.t, to.t, e);
+    if (k >= 1) anim = null; return true;
+  };
+  dirty();
+}
+const W = () => ov.clientWidth, H = () => ov.clientHeight;
+
+/* ---------- izdüşüm: dünya → ekran (piksel) ---------- */
+const _v = new THREE.Vector3();
+function scr(w) { // w: THREE.Vector3; dönüş [x,y,önde mi]
+  _v.copy(w).applyMatrix4(camera.matrixWorldInverse); const front = _v.z < -camera.near;
+  _v.applyMatrix4(camera.projectionMatrix);
+  return [(_v.x + 1) / 2 * W(), (1 - _v.y) / 2 * H(), front];
+}
+const ray = new THREE.Raycaster();
+function rayAt(x, y) { ray.setFromCamera(new THREE.Vector2(x / W() * 2 - 1, -(y / H()) * 2 + 1), camera); return ray.ray; }
+
+/* ---------- çizim döngüsü (sadece gerektiğinde) ---------- */
+let need = false;
+function dirty() { if (!need) { need = true; requestAnimationFrame(frame); } }
+function resize() {
+  const w = W(), h = H(), r = Math.min(devicePixelRatio, 2);
+  renderer.setSize(w, h, false); camera.aspect = w / h;
+  ov.width = Math.round(w * r); ov.height = Math.round(h * r); ctx.setTransform(r, 0, 0, r, 0, 0);
+  document.body.classList.toggle('narrow', w < 760); document.body.classList.toggle('wide', w >= 760);
+  dirty();
+}
+function frame() {
+  need = false;
+  if (anim && anim()) need = true;
+  camUpdate(); renderer.render(scene, camera);
+  ctx.clearRect(0, 0, W(), H()); drawOverlay(); cubeSync();
+  if (need) requestAnimationFrame(frame);
+}
+
+/* ---------- görünüm küpü ---------- */
+const FACES = [['Üst', 0, 0, 1], ['Alt', 0, 0, -1], ['Ön', 0, -1, 0], ['Arka', 0, 1, 0], ['Sağ', 1, 0, 0], ['Sol', -1, 0, 0]];
+const VIEWS = { 'Üst': [-Math.PI / 2, Math.PI / 2], 'Alt': [-Math.PI / 2, -Math.PI / 2], 'Ön': [-Math.PI / 2, 0], 'Arka': [Math.PI / 2, 0], 'Sağ': [0, 0], 'Sol': [Math.PI, 0] };
+const cubeEls = FACES.map(([n]) => { const f = document.createElement('button'); f.className = 'f'; f.textContent = n; f.setAttribute('aria-label', n + ' görünüm'); f.onclick = () => viewTo(n); $('#cubeC').append(f); return f; });
+function viewTo(n) { const [az, el] = VIEWS[n]; camTo({ az, el }); }
+// her yüzün dünyadaki eksenleri: [yazının sağı, yazının üstü] (normal = çapraz çarpım)
+const FB = { 'Üst': [[1, 0, 0], [0, 1, 0]], 'Alt': [[1, 0, 0], [0, -1, 0]], 'Ön': [[1, 0, 0], [0, 0, 1]], 'Arka': [[-1, 0, 0], [0, 0, 1]], 'Sağ': [[0, 1, 0], [0, 0, 1]], 'Sol': [[0, -1, 0], [0, 0, 1]] };
+const CSSY = new THREE.Matrix4().makeScale(1, -1, 1); // CSS'te y aşağı
+function cubeSync() {
+  const V = new THREE.Matrix4().extractRotation(camera.matrixWorldInverse);
+  FACES.forEach(([n], i) => {
+    const [x, y] = FB[n].map(a => new THREE.Vector3(...a)), z = new THREE.Vector3().crossVectors(x, y);
+    const M = CSSY.clone().multiply(V).multiply(new THREE.Matrix4().makeBasis(x, y, z)).multiply(CSSY);
+    cubeEls[i].style.transform = `matrix3d(${M.elements.join(',')}) translateZ(22px)`;
+  });
+}
+$('#rotL').onclick = () => camTo({ az: cam.az - Math.PI / 2 });
+$('#rotR').onclick = () => camTo({ az: cam.az + Math.PI / 2 });
+
+/* ---------- 2B çizim geometrisi: eğriler, örnekleme, kesişim, kırpma, kapalı alanlar ---------- */
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]], sub = (a, b) => [a[0] - b[0], a[1] - b[1]], mul = (a, s) => [a[0] * s, a[1] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1], crs = (a, b) => a[0] * b[1] - a[1] * b[0];
+const len = a => Math.hypot(a[0], a[1]), dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const nrm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l]; };
+const ang = a => Math.atan2(a[1], a[0]), dir = t => [Math.cos(t), Math.sin(t)];
+const same = (a, b, e = 1e-6) => Math.abs(a[0] - b[0]) < e && Math.abs(a[1] - b[1]) < e;
+const wrap = (t, from) => { while (t < from) t += TAU; while (t >= from + TAU) t -= TAU; return t; };
+const arcPt = (c, r, t) => [c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)];
+const ellPt = (e, t) => { const c = Math.cos(e.rot), s = Math.sin(e.rot), x = e.rx * Math.cos(t), y = e.ry * Math.sin(t); return [e.c[0] + x * c - y * s, e.c[1] + x * s + y * c]; };
+
+/* Eğri türleri (çizim düzleminde, mm):
+   line {a,b} · arc {c,r,a0,a1,full} (a0'dan a1'e saat yönü tersine) · ell {c,rx,ry,rot,a0,a1,full}
+   spl {p:[...], closed} (noktalardan geçen eğri) · poly {p:[...]} · pt {p}
+   ortak: id, cons (yardımcı çizgi), g (grup: dikdörtgen/kanal/çokgen) */
+let uid = 1;
+const nid = () => 'c' + (uid++).toString(36) + Math.random().toString(36).slice(2, 5);
+
+// 3 noktadan yay (a'dan b'ye, m'den geçerek); doğrusalsa null
+function arc3(a, m, b) {
+  const d = 2 * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]));
+  if (Math.abs(d) < 1e-9) return null;
+  const s = p => p[0] * p[0] + p[1] * p[1];
+  const c = [(s(a) * (m[1] - b[1]) + s(m) * (b[1] - a[1]) + s(b) * (a[1] - m[1])) / d, (s(a) * (b[0] - m[0]) + s(m) * (a[0] - b[0]) + s(b) * (m[0] - a[0])) / d];
+  const r = dist(c, a), ta = ang(sub(a, c)), tm = wrap(ang(sub(m, c)), ta), tb = wrap(ang(sub(b, c)), ta);
+  return tm < tb ? { t: 'arc', c, r, a0: ta, a1: tb } : { t: 'arc', c, r, a0: tb, a1: ta + TAU };
+}
+// noktalardan geçen eğri (merkezcil Catmull-Rom)
+function splSample(P, closed, per = 16) {
+  const n = P.length; if (n < 2) return P.slice();
+  const out = [], get = i => closed ? P[(i + n) % n] : P[Math.max(0, Math.min(n - 1, i))];
+  const segs = closed ? n : n - 1;
+  for (let i = 0; i < segs; i++) {
+    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
+    const t01 = Math.max(Math.sqrt(dist(p0, p1)), 1e-4), t12 = Math.max(Math.sqrt(dist(p1, p2)), 1e-4), t23 = Math.max(Math.sqrt(dist(p2, p3)), 1e-4);
+    const m1 = [], m2 = [];
+    for (let k = 0; k < 2; k++) {
+      m1[k] = t12 * ((p1[k] - p0[k]) / t01 - (p2[k] - p0[k]) / (t01 + t12) + (p2[k] - p1[k]) / t12);
+      m2[k] = t12 * ((p2[k] - p1[k]) / t12 - (p3[k] - p1[k]) / (t12 + t23) + (p3[k] - p2[k]) / t23);
+    }
+    for (let j = 0; j < per; j++) {
+      const t = j / per, t2 = t * t, t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+      out.push([h00 * p1[0] + h10 * m1[0] + h01 * p2[0] + h11 * m2[0], h00 * p1[1] + h10 * m1[1] + h01 * p2[1] + h11 * m2[1]]);
+    }
+  }
+  out.push(closed ? P[0].slice() : P[n - 1].slice());
+  return out;
+}
+function sweepN(sw, r) { return Math.max(6, Math.ceil(sw / TAU * 96)); }
+// örnekler: [{p, s}] — s eğrinin kendi parametresi (çizgi: 0..1, yay/elips: açı, diğerleri: sıra)
+function sample(c) {
+  if (c.t === 'line') return [{ p: c.a, s: 0 }, { p: c.b, s: 1 }];
+  if (c.t === 'arc' || c.t === 'ell') {
+    const n = sweepN(c.a1 - c.a0), o = [];
+    for (let i = 0; i <= n; i++) { const t = c.a0 + (c.a1 - c.a0) * i / n; o.push({ p: c.t === 'arc' ? arcPt(c.c, c.r, t) : ellPt(c, t), s: t }); }
+    if (c.full) o[n].p = o[0].p;
+    return o;
+  }
+  if (c.t === 'spl') return splSample(c.p, c.closed).map((p, i) => ({ p, s: i }));
+  if (c.t === 'poly') return c.p.map((p, i) => ({ p, s: i }));
+  return [{ p: c.p, s: 0 }];
+}
+const closedCurve = c => c.full || (c.t === 'spl' && c.closed);
+function ends(c) {
+  if (c.t === 'line') return [c.a, c.b];
+  if (c.t === 'arc' && !c.full) return [arcPt(c.c, c.r, c.a0), arcPt(c.c, c.r, c.a1)];
+  if (c.t === 'ell' && !c.full) return [ellPt(c, c.a0), ellPt(c, c.a1)];
+  if ((c.t === 'spl' && !c.closed) || c.t === 'poly') return [c.p[0], c.p[c.p.length - 1]];
+  if (c.t === 'pt') return [c.p];
+  return [];
+}
+// yakalama için önemli noktalar: [nokta, tür]
+function keyPts(c) {
+  const o = ends(c).map(p => [p, 'uç']);
+  if (c.t === 'line') o.push([lerp(c.a, c.b, .5), 'orta']);
+  if (c.t === 'arc' || c.t === 'ell') { o.push([c.c, 'merkez']); if (!c.full) o.push([c.t === 'arc' ? arcPt(c.c, c.r, (c.a0 + c.a1) / 2) : ellPt(c, (c.a0 + c.a1) / 2), 'orta']); }
+  if (c.t === 'spl') c.p.slice(1, c.closed ? undefined : -1).forEach(p => o.push([p, 'uç']));
+  return o;
+}
+function curveLen(c) { let L = 0; const s = sample(c); for (let i = 1; i < s.length; i++) L += dist(s[i - 1].p, s[i].p); return c.t === 'arc' ? c.r * (c.a1 - c.a0) : L; }
+// bir noktanın eğriye en yakın yeri: {d, s, p}
+function nearest(c, q) {
+  if (c.t === 'pt') return { d: dist(c.p, q), s: 0, p: c.p };
+  if (c.t === 'arc') {
+    let t = wrap(ang(sub(q, c.c)), c.a0);
+    if (!c.full && t > c.a1) t = (t - c.a1 < c.a0 + TAU - t) ? c.a1 : c.a0;
+    const p = arcPt(c.c, c.r, t); return { d: dist(p, q), s: t, p };
+  }
+  const S = sample(c); let best = { d: Infinity };
+  for (let i = 1; i < S.length; i++) {
+    const a = S[i - 1].p, b = S[i].p, ab = sub(b, a), L2 = dot(ab, ab) || 1e-12;
+    const u = Math.max(0, Math.min(1, dot(sub(q, a), ab) / L2)), p = add(a, mul(ab, u)), d = dist(p, q);
+    if (d < best.d) best = { d, s: S[i - 1].s + (S[i].s - S[i - 1].s) * u, p };
+  }
+  return best;
+}
+
+/* ---------- kesişimler ---------- */
+function segX(a, b, c, d, e = 1e-9) { // [t,u] ya da null
+  const r = sub(b, a), s = sub(d, c), den = crs(r, s); if (Math.abs(den) < 1e-14) return null;
+  const q = sub(c, a), t = crs(q, s) / den, u = crs(q, r) / den;
+  return t >= -e && t <= 1 + e && u >= -e && u <= 1 + e ? [Math.min(1, Math.max(0, t)), Math.min(1, Math.max(0, u))] : null;
+}
+const inSweep = (c, t) => c.full || wrap(t, c.a0) <= c.a1 + 1e-9 || Math.abs(wrap(t, c.a0) - TAU - c.a0) < 1e-9;
+function lineCircle(a, b, c, r) { // çizgi parçası ile çember: [[t, nokta]]
+  const d = sub(b, a), f = sub(a, c), A = dot(d, d), B = 2 * dot(f, d), C = dot(f, f) - r * r, D = B * B - 4 * A * C;
+  if (D < 0 || A < 1e-18) return [];
+  const sq = Math.sqrt(D), o = [];
+  for (const t of D < 1e-12 ? [-B / (2 * A)] : [(-B - sq) / (2 * A), (-B + sq) / (2 * A)]) if (t >= -1e-9 && t <= 1 + 1e-9) o.push([Math.min(1, Math.max(0, t)), add(a, mul(d, t))]);
+  return o;
+}
+function circCirc(c1, r1, c2, r2) {
+  const d = dist(c1, c2); if (d < 1e-12 || d > r1 + r2 + 1e-9 || d < Math.abs(r1 - r2) - 1e-9) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a)), u = mul(sub(c2, c1), 1 / d), m = add(c1, mul(u, a));
+  return h < 1e-12 ? [m] : [add(m, [-u[1] * h, u[0] * h]), add(m, [u[1] * h, -u[0] * h])];
+}
+// iki eğrinin kesişimleri: [{p, s1, s2}]
+function curveX(A, B) {
+  if (A.t === 'pt' || B.t === 'pt') return [];
+  if (A.t === 'line' && B.t === 'line') { const x = segX(A.a, A.b, B.a, B.b); return x ? [{ p: lerp(A.a, A.b, x[0]), s1: x[0], s2: x[1] }] : []; }
+  if (A.t === 'line' && B.t === 'arc') return lineCircle(A.a, A.b, B.c, B.r).filter(([, p]) => inSweep(B, ang(sub(p, B.c)))).map(([t, p]) => ({ p, s1: t, s2: wrap(ang(sub(p, B.c)), B.a0) }));
+  if (A.t === 'arc' && B.t === 'line') return curveX(B, A).map(x => ({ p: x.p, s1: x.s2, s2: x.s1 }));
+  if (A.t === 'arc' && B.t === 'arc') return circCirc(A.c, A.r, B.c, B.r).filter(p => inSweep(A, ang(sub(p, A.c))) && inSweep(B, ang(sub(p, B.c)))).map(p => ({ p, s1: wrap(ang(sub(p, A.c)), A.a0), s2: wrap(ang(sub(p, B.c)), B.a0) }));
+  // diğerleri: örneklenmiş çizgilerle
+  const SA = sample(A), SB = sample(B), o = [];
+  for (let i = 1; i < SA.length; i++) for (let j = 1; j < SB.length; j++) {
+    const x = segX(SA[i - 1].p, SA[i].p, SB[j - 1].p, SB[j].p); if (!x) continue;
+    const p = lerp(SA[i - 1].p, SA[i].p, x[0]);
+    if (o.some(q => same(q.p, p, 1e-7))) continue;
+    o.push({ p, s1: SA[i - 1].s + (SA[i].s - SA[i - 1].s) * x[0], s2: SB[j - 1].s + (SB[j].s - SB[j - 1].s) * x[1] });
+  }
+  return o;
+}
+function selfX(c) { // kendini kesen eğri (sadece serbest eğriler)
+  if (c.t !== 'spl' && c.t !== 'poly') return [];
+  const S = sample(c), o = [];
+  for (let i = 1; i < S.length; i++) for (let j = i + 2; j < S.length; j++) {
+    if (closedCurve(c) && i === 1 && j === S.length - 1) continue;
+    const x = segX(S[i - 1].p, S[i].p, S[j - 1].p, S[j].p, -1e-9); if (!x) continue;
+    o.push(S[i - 1].s + (S[i].s - S[i - 1].s) * x[0], S[j - 1].s + (S[j].s - S[j - 1].s) * x[1]);
+  }
+  return o;
+}
+
+/* ---------- kırpma: dokunulan parçayı en yakın iki kesişim arasından sil ---------- */
+function trimAt(sk, c, q) {
+  const hit = nearest(c, q).s, cuts = [];
+  for (const o of sk.curves) if (o !== c) for (const x of curveX(c, o)) cuts.push(x.s1);
+  cuts.push(...selfX(c));
+  // başka eğrinin ucu bu eğrinin üstündeyse de kesim sayılır (curveX bunu zaten bulur)
+  if (c.t === 'pt') return [];
+  const full = closedCurve(c);
+  if (c.t === 'line') {
+    const ts = [...new Set(cuts.map(t => +t.toFixed(9)))].filter(t => t > 1e-7 && t < 1 - 1e-7).sort((a, b) => a - b);
+    const lo = Math.max(0, ...ts.filter(t => t < hit)), hi = Math.min(1, ...ts.filter(t => t > hit));
+    return [lo > 1e-7 && { ...c, id: nid(), g: undefined, b: lerp(c.a, c.b, lo) }, hi < 1 - 1e-7 && { ...c, id: nid(), g: undefined, a: lerp(c.a, c.b, hi) }].filter(Boolean);
+  }
+  if (c.t === 'arc' || c.t === 'ell') {
+    const rng = c.a1 - c.a0, rel = t => wrap(t, c.a0) - c.a0;
+    const ts = [...new Set(cuts.map(t => +rel(t).toFixed(9)))].filter(t => full ? true : t > 1e-7 && t < rng - 1e-7).sort((a, b) => a - b);
+    const h = rel(hit);
+    if (full) {
+      if (ts.length < 2) return [];
+      let lo = ts.filter(t => t <= h).pop(), hi = ts.find(t => t > h);
+      if (lo == null) lo = ts[ts.length - 1] - TAU; if (hi == null) hi = ts[0] + TAU;
+      return [{ ...c, id: nid(), g: undefined, full: false, a0: c.a0 + hi, a1: c.a0 + lo + TAU }];
+    }
+    const lo = Math.max(0, ...ts.filter(t => t < h)), hi = Math.min(rng, ...ts.filter(t => t > h));
+    return [lo > 1e-7 && { ...c, id: nid(), g: undefined, a1: c.a0 + lo }, hi < rng - 1e-7 && { ...c, id: nid(), g: undefined, a0: c.a0 + hi }].filter(Boolean);
+  }
+  // spl/poly: örneklere çevir, parçala
+  const S = sample(c), n = S.length - 1, at = s => { const i = Math.min(n - 1, Math.floor(s)); return lerp(S[i].p, S[i + 1].p, s - i); };
+  const piece = (s0, s1) => { const p = [at(s0)]; for (let i = Math.floor(s0) + 1; i < s1; i++) p.push(S[i].p); p.push(at(s1)); return { t: 'poly', id: nid(), cons: c.cons, p }; };
+  const ts = [...new Set(cuts.map(t => +t.toFixed(9)))].filter(t => full || (t > 1e-7 && t < n - 1e-7)).sort((a, b) => a - b);
+  if (full) {
+    if (ts.length < 2) return [];
+    let lo = ts.filter(t => t <= hit).pop(), hi = ts.find(t => t > hit);
+    if (lo == null || hi == null) return [piece(ts[0], ts[ts.length - 1])].filter(p => p.p.length > 1);
+    const a = piece(hi, n), b = piece(0, lo); return [{ ...a, p: [...a.p, ...b.p.slice(1)] }];
+  }
+  const lo = Math.max(0, ...ts.filter(t => t < hit)), hi = Math.min(n, ...ts.filter(t => t > hit));
+  return [lo > 1e-7 && piece(0, lo), hi < n - 1e-7 && piece(hi, n)].filter(Boolean);
+}
+
+/* ---------- kapalı alanlar (bölgeler): düzlemsel çizge yüzleri ---------- */
+function regions(curves) {
+  const segs = [];
+  for (const c of curves) {
+    if (c.cons || c.t === 'pt') continue;
+    const S = sample(c);
+    for (let i = 1; i < S.length; i++) if (dist(S[i - 1].p, S[i].p) > 1e-9) segs.push({ a: S[i - 1].p, b: S[i].p, cut: [] });
+  }
+  if (!segs.length) return [];
+  let ext = 1; for (const s of segs) ext = Math.max(ext, Math.abs(s.a[0]), Math.abs(s.a[1]));
+  const tol = ext * 1e-9 + 1e-7;
+  // kesişimler: x'e göre sırala, sadece üst üste binenleri dene
+  segs.forEach(s => { s.x0 = Math.min(s.a[0], s.b[0]) - tol; s.x1 = Math.max(s.a[0], s.b[0]) + tol; s.y0 = Math.min(s.a[1], s.b[1]) - tol; s.y1 = Math.max(s.a[1], s.b[1]) + tol; });
+  const ord = segs.slice().sort((p, q) => p.x0 - q.x0);
+  for (let i = 0; i < ord.length; i++) {
+    const A = ord[i];
+    for (let j = i + 1; j < ord.length && ord[j].x0 <= A.x1; j++) {
+      const B = ord[j]; if (B.y0 > A.y1 || B.y1 < A.y0) continue;
+      const x = segX(A.a, A.b, B.a, B.b, 1e-9);
+      if (x) { const p = lerp(A.a, A.b, x[0]); A.cut.push([x[0], p]); B.cut.push([x[1], p]); continue; }
+      // üst üste binen paralel parçalar: birbirinin uçlarında bölünsün
+      const r = sub(A.b, A.a), L2 = dot(r, r); if (Math.abs(crs(r, sub(B.a, A.a))) > tol * Math.sqrt(L2)) continue;
+      for (const [S, T] of [[A, B], [B, A]]) { const d = sub(S.b, S.a), l2 = dot(d, d); for (const p of [T.a, T.b]) { const t = dot(sub(p, S.a), d) / l2; if (t > 1e-9 && t < 1 - 1e-9 && Math.abs(crs(d, sub(p, S.a))) < tol * Math.sqrt(l2)) S.cut.push([t, p]); } }
+    }
+  }
+  // tepe noktaları (yakın olanları birleştir)
+  const V = [], cell = new Map(), q = tol * 50;
+  const vid = p => {
+    const kx = Math.round(p[0] / q), ky = Math.round(p[1] / q);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) { const l = cell.get((kx + dx) + ',' + (ky + dy)); if (l) for (const i of l) if (dist(V[i], p) < q) return i; }
+    V.push(p); const k = kx + ',' + ky; (cell.get(k) || cell.set(k, []).get(k)).push(V.length - 1); return V.length - 1;
+  };
+  const E = new Map(); // "u,v" → var
+  for (const s of segs) {
+    const pts = [[0, s.a], ...s.cut, [1, s.b]].sort((p, r) => p[0] - r[0]);
+    for (let i = 1; i < pts.length; i++) { const u = vid(pts[i - 1][1]), v = vid(pts[i][1]); if (u !== v) E.set(Math.min(u, v) + ',' + Math.max(u, v), [u, v]); }
+  }
+  const adj = V.map(() => new Set());
+  for (const [u, v] of E.values()) { adj[u].add(v); adj[v].add(u); }
+  // sarkan uçları buda
+  const st = adj.map((s, i) => s.size === 1 ? i : -1).filter(i => i >= 0);
+  while (st.length) { const u = st.pop(); for (const v of adj[u]) { adj[v].delete(u); if (adj[v].size === 1) st.push(v); } adj[u].clear(); }
+  // bileşenler
+  const comp = V.map(() => -1); let nc = 0;
+  adj.forEach((s, i) => { if (comp[i] >= 0 || !s.size) return; const k = [i]; comp[i] = nc; while (k.length) { const u = k.pop(); for (const v of adj[u]) if (comp[v] < 0) { comp[v] = nc; k.push(v); } } nc++; });
+  const out = adj.map((s, u) => [...s].sort((a, b) => ang(sub(V[a], V[u])) - ang(sub(V[b], V[u]))));
+  const seen = new Set(), faces = [];
+  for (let u = 0; u < V.length; u++) for (const v0 of out[u]) {
+    if (seen.has(u + '>' + v0)) continue;
+    const cyc = []; let a = u, b = v0, guard = 0;
+    while (!seen.has(a + '>' + b) && guard++ < 1e6) {
+      seen.add(a + '>' + b); cyc.push(a);
+      const o = out[b], i = o.indexOf(a); const c = o[(i - 1 + o.length) % o.length]; a = b; b = c;
+    }
+    let A = 0; for (let i = 0; i < cyc.length; i++) { const p = V[cyc[i]], r = V[cyc[(i + 1) % cyc.length]]; A += p[0] * r[1] - r[0] * p[1]; }
+    faces.push({ pts: cyc.map(i => V[i]), area: A / 2, comp: comp[u] });
+  }
+  const pos = faces.filter(f => f.area > tol), neg = faces.filter(f => f.area < -tol);
+  pos.forEach(f => f.holes = []);
+  for (const n of neg) { // bileşenin dış sınırı: başka bileşenin en küçük kapsayan yüzüne delik olur
+    const p = n.pts[0]; let best = null;
+    for (const f of pos) if (f.comp !== n.comp && inPoly(p, f.pts) && (!best || f.area < best.area)) best = f;
+    if (best) best.holes.push(n.pts);
+  }
+  return pos.map(f => ({ outer: f.pts, holes: f.holes, area: f.area + f.holes.reduce((s, h) => s - Math.abs(polyArea(h)), 0) }));
+}
+function polyArea(P) { let A = 0; for (let i = 0; i < P.length; i++) { const p = P[i], r = P[(i + 1) % P.length]; A += p[0] * r[1] - r[0] * p[1]; } return A / 2; }
+function inPoly(p, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > p[1]) !== (P[j][1] > p[1]) && p[0] < (P[j][0] - P[i][0]) * (p[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+}
+const inRegion = (p, R) => inPoly(p, R.outer) && !R.holes.some(h => inPoly(p, h));
+
+/* ---------- gruplar: dikdörtgen, kanal, çokgen — ölçüsü sonradan değiştirilebilir ---------- */
+function groupCurves(g) {
+  if (g.k === 'rect') {
+    const u = dir(g.ang), v = [-u[1], u[0]], hw = g.w / 2, hh = g.h / 2;
+    const P = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => add(g.c, add(mul(u, x), mul(v, y))));
+    return P.map((p, i) => ({ t: 'line', a: p, b: P[(i + 1) % 4] }));
+  }
+  if (g.k === 'ngon') {
+    const P = Array.from({ length: g.n }, (_, i) => arcPt(g.c, g.r, g.ang + i * TAU / g.n));
+    return P.map((p, i) => ({ t: 'line', a: p, b: P[(i + 1) % g.n] }));
+  }
+  if (g.k === 'slot') {
+    const u = nrm(sub(g.c2, g.c1)), a = ang(u), r = g.w / 2, n = [-u[1], u[0]];
+    return [{ t: 'line', a: add(g.c1, mul(n, -r)), b: add(g.c2, mul(n, -r)) }, { t: 'arc', c: g.c2, r, a0: a - Math.PI / 2, a1: a + Math.PI / 2 },
+      { t: 'line', a: add(g.c2, mul(n, r)), b: add(g.c1, mul(n, r)) }, { t: 'arc', c: g.c1, r, a0: a + Math.PI / 2, a1: a + 1.5 * Math.PI }];
+  }
+  return [];
+}
+// self-check: kare + içinde daire → 2 bölge (delikli kare ve daire)
+{
+  const sq = groupCurves({ k: 'rect', c: [0, 0], w: 20, h: 20, ang: 0 }), ci = { t: 'arc', c: [0, 0], r: 5, a0: 0, a1: TAU, full: true };
+  const R = regions([...sq, ci]); console.assert(R.length === 2 && R.some(r => r.holes.length === 1), 'bölge testi', R);
+  const cut = trimAt({ curves: [...sq.map(c => ({ ...c, id: nid() })), { t: 'line', id: 'x', a: [0, -15], b: [0, 15] }] }, { ...sq[0], id: 'y' }, [5, -10]);
+  console.assert(cut.length === 1 && same(cut[0].b, [0, -10]), 'kırpma testi', cut);
+}
+
+/* ---------- belge, geçmiş, ayarlar ---------- */
+const SET = Object.assign({ snap: true, grid: 5, gridAuto: true, labels: true, axes: true, ngonN: 6, filR: 5, constr: false, view: 'Gölgeli', vars: {} },
+  JSON.parse(localStorage.getItem('ascad4.set') || '{}'));
+const saveSet = () => localStorage.setItem('ascad4.set', JSON.stringify(SET));
+const GROUND = { o: [0, 0, 0], u: [1, 0, 0], v: [0, 1, 0] };
+let DOC = { name: 'Adsız Proje', sketches: [] };
+let ed = null, selSk = null, selRegion = null; const sel = new Set();
+const CACHE = new WeakMap(); // çizim → {R: bölgeler, X: kesişim noktaları}
+const cache = sk => { let c = CACHE.get(sk); if (!c) { c = { R: regions(sk.curves), X: allX(sk) }; CACHE.set(sk, c); } return c; };
+const touch = sk => CACHE.delete(sk);
+function allX(sk) { const o = [], C = sk.curves; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const x of curveX(C[i], C[j])) o.push(x.p); return o; }
+
+const HIS = { list: [], i: -1 };
+function snapshot() { return JSON.stringify(DOC); }
+function commit(label) {
+  HIS.list.length = HIS.i + 1; HIS.list.push({ label, s: snapshot(), t: Date.now() }); if (HIS.list.length > 150) HIS.list.shift(); HIS.i = HIS.list.length - 1;
+  afterChange();
+}
+function afterChange() {
+  DOC.sketches.forEach(touch);
+  try { localStorage.setItem('ascad4.doc', snapshot()); } catch (e) { toast('Otomatik kayıt yapılamadı: depolama dolu'); }
+  $('#bUndo').disabled = HIS.i <= 0; $('#bRedo').disabled = HIS.i >= HIS.list.length - 1;
+  $('#projN').textContent = DOC.name;
+  refreshUI(); dirty();
+}
+function goHist(i) {
+  if (i < 0 || i >= HIS.list.length) return;
+  HIS.i = i; const edId = ed && ed.id; DOC = JSON.parse(HIS.list[i].s);
+  ed = edId ? DOC.sketches.find(s => s.id === edId) || null : null; if (!ed && UI.mode === 'sketch') exitSketch(true);
+  sel.clear(); selRegion = null; if (T) T.pts = []; afterChange();
+}
+const undo = () => goHist(HIS.i - 1), redo = () => goHist(HIS.i + 1);
+
+/* ---------- düzlem dönüşümleri ---------- */
+const V3 = a => new THREE.Vector3(...a);
+const toW = (sk, p) => V3(sk.plane.o).addScaledVector(V3(sk.plane.u), p[0]).addScaledVector(V3(sk.plane.v), p[1]);
+const toL = (sk, w) => { const d = w.clone().sub(V3(sk.plane.o)); return [d.dot(V3(sk.plane.u)), d.dot(V3(sk.plane.v))]; };
+const P = (sk, p) => scr(toW(sk, p));
+function scrToL(sk, x, y) {
+  const r = rayAt(x, y), n = new THREE.Vector3().crossVectors(V3(sk.plane.u), V3(sk.plane.v));
+  const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(n, V3(sk.plane.o)), w = new THREE.Vector3();
+  return r.intersectPlane(pl, w) ? toL(sk, w) : null;
+}
+const pxPerMm = (sk, p) => { const a = P(sk, p), b = P(sk, add(p, [1, 0])), c = P(sk, add(p, [0, 1])); return Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - a[0], c[1] - a[1]), 1e-6); };
+const gridStep = () => gridMat.uniforms.step.value;
+
+/* ---------- çizim içi yardımcılar ---------- */
+const byId = (sk, id) => sk.curves.find(c => c.id === id);
+function addCurves(sk, list, g) {
+  const out = list.map((c, i) => Object.assign({ id: nid(), cons: SET.constr }, c, g ? { g, gi: i } : {}));
+  sk.curves.push(...out); return out;
+}
+function addGroup(sk, g) { const id = nid(); sk.groups[id] = g; return addCurves(sk, groupCurves(g), id); }
+function removeCurves(sk, ids) {
+  for (const id of ids) { const c = byId(sk, id); if (c && c.g) breakGroup(sk, c.g); }
+  sk.curves = sk.curves.filter(c => !ids.has(c.id));
+}
+function breakGroup(sk, gid) { delete sk.groups[gid]; sk.curves.forEach(c => { if (c.g === gid) { delete c.g; delete c.gi; } }); }
+function groupEnds(sk, gid) { return sk.curves.filter(c => c.g === gid).sort((a, b) => a.gi - b.gi).map(c => ends(c)); }
+function regenGroup(sk, gid) {
+  const g = sk.groups[gid], cs = sk.curves.filter(c => c.g === gid).sort((a, b) => a.gi - b.gi), nw = groupCurves(g);
+  if (cs.length !== nw.length) return breakGroup(sk, gid);
+  const before = cs.map(ends);
+  cs.forEach((c, i) => { for (const k of ['a', 'b', 'c', 'r', 'a0', 'a1']) delete c[k]; Object.assign(c, nw[i]); });
+  const skip = new Set(cs.map(c => c.id));
+  cs.forEach((c, i) => ends(c).forEach((e, j) => before[i][j] && !same(before[i][j], e) && movePoint(sk, before[i][j], e, skip)));
+}
+// bir uç noktayı taşı: o noktada biten tüm eğriler peşinden gelir
+function movePoint(sk, from, to, skip = new Set()) {
+  for (const c of sk.curves) {
+    if (skip.has(c.id)) continue;
+    let hit = false;
+    if (c.t === 'line') { if (same(c.a, from)) { c.a = to.slice(); hit = true; } if (same(c.b, from)) { c.b = to.slice(); hit = true; } }
+    else if (c.t === 'arc' && !c.full) {
+      const [e0, e1] = ends(c), m = arcPt(c.c, c.r, (c.a0 + c.a1) / 2), m0 = same(e0, from), m1 = same(e1, from);
+      if (m0 || m1) {
+        const n0 = m0 ? to : e0, n1 = m1 ? to : e1, mid = add(m, mul(add(sub(n0, e0), sub(n1, e1)), .5)), a = arc3(n0, mid, n1);
+        if (a) { Object.assign(c, { c: a.c, r: a.r, a0: a.a0, a1: a.a1 }); hit = true; }
+      }
+    }
+    else if ((c.t === 'spl' && !c.closed) || c.t === 'poly') { if (same(c.p[0], from)) { c.p[0] = to.slice(); hit = true; } if (same(c.p[c.p.length - 1], from)) { c.p[c.p.length - 1] = to.slice(); hit = true; } }
+    else if (c.t === 'pt' && same(c.p, from)) { c.p = to.slice(); hit = true; }
+    if (hit && c.g) breakGroup(sk, c.g);
+  }
+}
+function translateCurve(c, d) {
+  const m = p => add(p, d);
+  if (c.t === 'line') { c.a = m(c.a); c.b = m(c.b); }
+  else if (c.t === 'arc' || c.t === 'ell') c.c = m(c.c);
+  else if (c.p && Array.isArray(c.p[0])) c.p = c.p.map(m); else if (c.p) c.p = m(c.p);
+}
+// seçimi taşı (gruplar bütün halinde), bağlı eğrilerin uçları da gelir
+function moveCurves(sk, ids, d) {
+  const set = new Set(ids); sk.curves.forEach(c => { if (c.g && [...set].some(i => byId(sk, i)?.g === c.g)) set.add(c.id); });
+  const olds = []; sk.curves.forEach(c => { if (set.has(c.id)) { olds.push(...ends(c)); translateCurve(c, d); } });
+  Object.values(sk.groups).forEach(g => { if (sk.curves.some(c => set.has(c.id) && sk.groups[c.g] === g)) { if (g.c) g.c = add(g.c, d); if (g.c1) { g.c1 = add(g.c1, d); g.c2 = add(g.c2, d); } } });
+  const done = []; for (const o of olds) if (!done.some(p => same(p, o))) { done.push(o); movePoint(sk, o, add(o, d), set); }
+}
+
+/* ---------- yakalama ---------- */
+let ptrKind = 'mouse';
+const SNAPR = () => ptrKind === 'touch' ? 26 : ptrKind === 'pen' ? 16 : 11;
+const GUIDE = []; // çizilecek hizalama kılavuzları
+function snap(x, y, o = {}) {
+  GUIDE.length = 0;
+  const sk = ed, q = scrToL(sk, x, y); if (!q) return null;
+  const R = SNAPR(), cand = [[[0, 0], 'merkez']];
+  for (const c of sk.curves) if (!o.skip || !o.skip.has(c.id)) cand.push(...keyPts(c));
+  for (const p of cache(sk).X) cand.push([p, 'kesişim']);
+  (o.extra || []).forEach(p => cand.push([p, 'uç']));
+  let best = null, bd = R;
+  for (const [p, k] of cand) { if (o.not && same(p, o.not)) continue; const s = P(sk, p), d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; best = { p: p.slice(), k }; } }
+  if (best) return best;
+  // yatay / dikey hizalama: önceki noktaya ve diğer noktalara göre
+  let p = q.slice(), k = null; const sp = [x, y], refs = [];
+  if (o.from) refs.push(o.from); for (const [c] of cand) refs.push(c);
+  let ax = null, ay = null, dx = R * .7, dy = R * .7;
+  for (const r of refs) { const s = P(sk, r); if (Math.abs(s[0] - sp[0]) < dx && dist(r, q) > 1e-9) { dx = Math.abs(s[0] - sp[0]); ax = r; } if (Math.abs(s[1] - sp[1]) < dy && dist(r, q) > 1e-9) { dy = Math.abs(s[1] - sp[1]); ay = r; } }
+  // ekran eksenleri düzlem eksenleriyle aynı yöndeyse (üstten bakış) doğrudan; değilse düzlem ekseninde hizala
+  if (ax) { p[0] = ax[0]; GUIDE.push([ax, p]); k = 'dikey'; }
+  if (ay) { p[1] = ay[1]; GUIDE.push([ay, p]); k = k ? 'hizalı' : 'yatay'; }
+  if (k) { GUIDE.forEach(g => g[1] = p); return { p, k }; }
+  // eğri üstü
+  let bc = null, bdd = R * .8;
+  for (const c of sk.curves) { if (o.skip && o.skip.has(c.id)) continue; const n = nearest(c, q), s = P(sk, n.p), d = Math.hypot(s[0] - x, s[1] - y); if (d < bdd) { bdd = d; bc = n.p; } }
+  if (bc) return { p: bc, k: 'üstünde' };
+  if (SET.snap) { const g = gridStep(); return { p: [Math.round(q[0] / g) * g, Math.round(q[1] / g) * g], k: 'ızgara' }; }
+  return { p: q, k: null };
+}
+
+/* ---------- araçlar ---------- */
+// her araç: need (nokta sayısı), fields(pts) → [[anahtar, etiket, birim, canlı değer]], apply(pts, cur, kilit) → nokta, prev(pts, p) → geçici eğriler, done(pts) → ekle
+const D2R = Math.PI / 180;
+const lenAng = (pts, cur, L) => { const b = pts[pts.length - 1], d = cur ? sub(cur, b) : [1, 0]; const l = L.L ?? len(d), a = L.A != null ? L.A * D2R : ang(d); return add(b, mul(dir(a), l)); };
+const laFields = (pts, cur) => { const b = pts[pts.length - 1], d = cur ? sub(cur, b) : [0, 0]; return [['L', 'Uzunluk', 'mm', len(d)], ['A', 'Açı', '°', (ang(d) / D2R + 360) % 360]]; };
+const sg = v => v < 0 ? -1 : 1;
+const TOOLS = {
+  line: { name: 'Çizgi', need: 2, chain: true, hint: ['Başlangıç noktasına dokun ya da sürükle', 'Sonraki noktaya dokun · bitirmek için son noktaya tekrar dokun'],
+    fields: (P_, c) => P_.length ? laFields(P_, c) : [], apply: lenAng, prev: (P_, p) => [{ t: 'line', a: P_[0], b: p }] },
+  arc: { name: 'Yay', vars: ['3 Nokta', 'Merkez'],
+    need: () => 3, hint: () => VAR('arc') === 'Merkez' ? ['Merkeze dokun', 'Başlangıç noktası (yarıçap)', 'Bitiş noktası'] : ['Başlangıç noktası', 'Bitiş noktası', 'Yayın geçtiği nokta'],
+    fields: (P_, c) => VAR('arc') === 'Merkez' ? (P_.length === 1 ? [['R', 'Yarıçap', 'mm', c ? dist(c, P_[0]) : 0]] : P_.length === 2 ? [['S', 'Açı', '°', c ? (wrap(ang(sub(c, P_[0])), ang(sub(P_[1], P_[0]))) - ang(sub(P_[1], P_[0]))) / D2R : 0]] : [])
+      : P_.length === 1 ? laFields(P_, c) : [],
+    apply: (P_, c, L) => VAR('arc') === 'Merkez' ? (P_.length === 1 ? add(P_[0], mul(dir(c ? ang(sub(c, P_[0])) : 0), L.R ?? dist(c || add(P_[0], [10, 0]), P_[0]))) : L.S != null ? add(P_[0], mul(dir(ang(sub(P_[1], P_[0])) + L.S * D2R), 1)) : c) : P_.length === 1 ? lenAng(P_, c, L) : c,
+    prev: (P_, p) => {
+      if (VAR('arc') === 'Merkez') { if (P_.length === 1) return [{ t: 'line', a: P_[0], b: p, cons: true }]; const r = dist(P_[1], P_[0]), a0 = ang(sub(P_[1], P_[0])); return [{ t: 'arc', c: P_[0], r, a0, a1: wrap(ang(sub(p, P_[0])), a0 + 1e-6) }]; }
+      if (P_.length === 1) return [{ t: 'line', a: P_[0], b: p, cons: true }]; const a = arc3(P_[0], p, P_[1]); return a ? [a] : [{ t: 'line', a: P_[0], b: P_[1] }];
+    },
+    done: P_ => { if (VAR('arc') === 'Merkez') { const r = dist(P_[1], P_[0]), a0 = ang(sub(P_[1], P_[0])); return r > 1e-9 ? [{ t: 'arc', c: P_[0], r, a0, a1: wrap(ang(sub(P_[2], P_[0])), a0 + 1e-6) }] : []; } const a = arc3(P_[0], P_[2], P_[1]); return a ? [a] : []; } },
+  spl: { name: 'Eğri', vars: ['Noktalardan', 'Serbest el'], need: Infinity, hint: () => VAR('spl') === 'Serbest el' ? ['Parmağınla ya da kalemle çiz'] : ['İlk noktaya dokun', 'Noktalara dokun · bitirmek için son noktaya tekrar dokun ya da ✓'],
+    fields: () => [], apply: (P_, c) => c, prev: (P_, p) => [{ t: 'spl', p: [...P_, p] }], done: (P_, closed) => P_.length > 1 ? [{ t: 'spl', p: P_, closed: closed && P_.length > 2 }] : [] },
+  rect: { name: 'Dikdörtgen', vars: ['Merkez', 'Köşe', '3 Nokta'],
+    need: () => VAR('rect') === '3 Nokta' ? 3 : 2,
+    hint: () => VAR('rect') === 'Merkez' ? ['Merkeze dokun ya da sürükle', 'Köşeye dokun'] : VAR('rect') === 'Köşe' ? ['İlk köşeye dokun ya da sürükle', 'Karşı köşeye dokun'] : ['İlk köşe', 'Kenarın sonu', 'Yükseklik'],
+    fields: (P_, c) => { if (!P_.length) return []; const v = VAR('rect'), d = c ? sub(c, P_[P_.length - 1]) : [0, 0];
+      if (v === '3 Nokta') { if (P_.length === 1) return laFields(P_, c); const u = nrm(sub(P_[1], P_[0])); return [['H', 'Yükseklik', 'mm', c ? Math.abs(crs(u, sub(c, P_[1]))) : 0]]; }
+      const k = v === 'Merkez' ? 2 : 1; return [['W', 'Genişlik', 'mm', Math.abs(d[0]) * k], ['H', 'Yükseklik', 'mm', Math.abs(d[1]) * k]]; },
+    apply: (P_, c, L) => { const v = VAR('rect'), b = P_[P_.length - 1], d = c ? sub(c, b) : [1, 1];
+      if (v === '3 Nokta') { if (P_.length === 1) return lenAng(P_, c, L); const u = nrm(sub(P_[1], P_[0])), n = [-u[1], u[0]], h = crs(u, d); return add(b, mul(n, L.H != null ? sg(h) * L.H : h)); }
+      const k = v === 'Merkez' ? 2 : 1; return add(b, [L.W != null ? sg(d[0]) * L.W / k : d[0], L.H != null ? sg(d[1]) * L.H / k : d[1]]); },
+    grp: P_ => { const v = VAR('rect');
+      if (v === '3 Nokta') { const u = nrm(sub(P_[1], P_[0])), w = dist(P_[0], P_[1]), n = [-u[1], u[0]], h = crs(u, sub(P_[2], P_[1])); return { k: 'rect', c: add(add(P_[0], mul(u, w / 2)), mul(n, h / 2)), w, h: Math.abs(h), ang: ang(u) }; }
+      const d = sub(P_[1], P_[0]); return v === 'Merkez' ? { k: 'rect', c: P_[0], w: Math.abs(d[0]) * 2, h: Math.abs(d[1]) * 2, ang: 0 } : { k: 'rect', c: lerp(P_[0], P_[1], .5), w: Math.abs(d[0]), h: Math.abs(d[1]), ang: 0 }; },
+    prev(P_, p) { if (VAR('rect') === '3 Nokta' && P_.length === 1) return [{ t: 'line', a: P_[0], b: p }]; return groupCurves(this.grp([...P_, p])); },
+    done(P_) { const g = this.grp(P_); return g.w > 1e-6 && g.h > 1e-6 ? g : null; } },
+  circle: { name: 'Daire', need: 2, hint: ['Merkeze dokun ya da sürükle', 'Çapı belirle'], fields: (P_, c) => P_.length ? [['D', 'Çap', 'mm', c ? 2 * dist(c, P_[0]) : 0]] : [],
+    apply: (P_, c, L) => add(P_[0], mul(dir(c ? ang(sub(c, P_[0])) : 0), L.D != null ? L.D / 2 : dist(c || P_[0], P_[0]))),
+    prev: (P_, p) => [{ t: 'arc', c: P_[0], r: dist(p, P_[0]), a0: 0, a1: TAU, full: true }], done: P_ => dist(P_[1], P_[0]) > 1e-9 ? [{ t: 'arc', c: P_[0], r: dist(P_[1], P_[0]), a0: 0, a1: TAU, full: true }] : [] },
+  circle3: { name: '3 Noktalı Daire', need: 3, hint: ['Birinci nokta', 'İkinci nokta', 'Üçüncü nokta'], fields: () => [], apply: (P_, c) => c,
+    prev: (P_, p) => { const a = P_.length > 1 && arc3(P_[0], P_[1], p); return a ? [{ ...a, a0: 0, a1: TAU, full: true }] : [{ t: 'line', a: P_[0], b: p, cons: true }]; },
+    done: P_ => { const a = arc3(P_[0], P_[1], P_[2]); return a ? [{ ...a, a0: 0, a1: TAU, full: true }] : []; } },
+  ell: { name: 'Elips', need: 3, hint: ['Merkeze dokun', 'Birinci eksenin ucu', 'İkinci eksenin genişliği'],
+    fields: (P_, c) => P_.length === 1 ? [['A', 'Yarı eksen 1', 'mm', c ? dist(c, P_[0]) : 0]] : P_.length === 2 ? [['B', 'Yarı eksen 2', 'mm', c ? Math.abs(crs(nrm(sub(P_[1], P_[0])), sub(c, P_[0]))) : 0]] : [],
+    apply: (P_, c, L) => { if (P_.length === 1) return add(P_[0], mul(dir(c ? ang(sub(c, P_[0])) : 0), L.A ?? dist(c || P_[0], P_[0]))); const u = nrm(sub(P_[1], P_[0])), n = [-u[1], u[0]]; return L.B != null ? add(P_[0], mul(n, L.B)) : c; },
+    g: (P_) => { const u = sub(P_[1], P_[0]), rx = len(u), ry = P_[2] ? Math.abs(crs(nrm(u), sub(P_[2], P_[0]))) : rx / 2; return { t: 'ell', c: P_[0], rx, ry, rot: ang(u), a0: 0, a1: TAU, full: true }; },
+    prev(P_, p) { return P_.length === 1 ? [{ t: 'line', a: P_[0], b: p, cons: true }] : [this.g([...P_, p])]; }, done(P_) { const e = this.g(P_); return e.rx > 1e-9 && e.ry > 1e-9 ? [e] : []; } },
+  ngon: { name: 'Çokgen', need: 2, hint: ['Merkeze dokun ya da sürükle', 'Köşeyi belirle'],
+    fields: (P_, c) => P_.length ? [['N', 'Kenar', '', SET.ngonN], ['D', 'Çap', 'mm', c ? 2 * dist(c, P_[0]) : 0]] : [],
+    apply: (P_, c, L) => { if (L.N >= 3) SET.ngonN = Math.min(64, Math.round(L.N)); return add(P_[0], mul(dir(c ? ang(sub(c, P_[0])) : Math.PI / 2), L.D != null ? L.D / 2 : dist(c || P_[0], P_[0]))); },
+    grp: P_ => ({ k: 'ngon', c: P_[0], r: dist(P_[1], P_[0]), n: SET.ngonN, ang: ang(sub(P_[1], P_[0])) }),
+    prev(P_, p) { return groupCurves(this.grp([P_[0], p])); }, done(P_) { const g = this.grp(P_); return g.r > 1e-9 ? g : null; } },
+  slot: { name: 'Kanal', need: 3, hint: ['Birinci merkez', 'İkinci merkez', 'Genişlik'],
+    fields: (P_, c) => P_.length === 1 ? laFields(P_, c) : P_.length === 2 ? [['W', 'Genişlik', 'mm', c ? 2 * Math.abs(crs(nrm(sub(P_[1], P_[0])), sub(c, P_[1]))) : 0]] : [],
+    apply: (P_, c, L) => { if (P_.length === 1) return lenAng(P_, c, L); const u = nrm(sub(P_[1], P_[0])); return L.W != null ? add(P_[1], mul([-u[1], u[0]], L.W / 2)) : c; },
+    grp: P_ => ({ k: 'slot', c1: P_[0], c2: P_[1], w: 2 * Math.abs(crs(nrm(sub(P_[1], P_[0])), sub(P_[2], P_[1]))) }),
+    prev(P_, p) { return P_.length === 1 ? [{ t: 'line', a: P_[0], b: p, cons: true }] : groupCurves(this.grp([...P_, p])); },
+    done(P_) { const g = this.grp(P_); return g.w > 1e-6 && dist(g.c1, g.c2) > 1e-6 ? g : null; } },
+  pt: { name: 'Nokta', need: 1, hint: ['Noktayı koymak için dokun'], fields: () => [], apply: (P_, c) => c, prev: () => [], done: P_ => [{ t: 'pt', p: P_[0] }] },
+  fillet: { name: 'Köşe Yuvarlat', special: true, corner: true, hint: ['Köşeye dokun ve içeri doğru sürükle · ya da yarıçapı yazıp köşeye dokun'] },
+  chamfer: { name: 'Köşe Pah', special: true, corner: true, hint: ['Köşeye dokun ve içeri doğru sürükle · ya da pah boyunu yazıp köşeye dokun'] },
+  trim: { name: 'Kırp', special: true, hint: ['Silinecek parçaya dokun ya da üstünden geç'] },
+  measure: { name: 'Ölç', special: true, hint: ['Bir noktaya, eğriye ya da alana dokun'] },
+};
+const VAR = id => SET.vars[id] || TOOLS[id].vars[0];
+const needN = t => typeof t.need === 'function' ? t.need() : t.need;
+const hintOf = t => typeof t.hint === 'function' ? t.hint() : t.hint;
+
+let T = null; // etkin araç: {id, pts, cur, lock:{}, start}
+function setTool(id) {
+  if (id && !ed && !['measure'].includes(id)) return;
+  T = id ? { id, pts: [], cur: null, lock: {}, start: null, M: [] } : null;
+  $('#meas').hidden = true; sel.clear(); renderVals(); refreshUI(); dirty();
+}
+function cancelStep() { if (T && T.pts.length) { T.pts = []; T.lock = {}; T.M = []; renderVals(); dirty(); return true; } return false; }
+function placePoint(p, closedHint) {
+  const t = TOOLS[T.id]; if (t.special) return;
+  if (t.chain && T.pts.length === 1 && same(p, T.pts[0], 1e-9)) { T.pts = []; T.lock = {}; renderVals(); dirty(); return; } // son noktaya tekrar dokunuş: zinciri bitir
+  if (T.id === 'spl' && T.pts.length && same(p, T.pts[T.pts.length - 1], 1e-9)) return finishSpline(false);
+  if (T.id === 'spl' && T.pts.length > 2 && same(p, T.pts[0], 1e-9)) return finishSpline(true);
+  T.pts.push(p.slice()); T.lock = {}; document.querySelectorAll('#vals input').forEach(i => i.value = '');
+  if (t.chain && T.pts.length === 2) {
+    const [a, b] = T.pts; if (dist(a, b) > 1e-9) { addCurves(ed, [{ t: 'line', a, b }]); commit('Çizgi'); }
+    const close = T.start && same(b, T.start, 1e-9); T.pts = close ? [] : [b]; if (close) T.start = null;
+  } else if (T.pts.length === 1 && t.chain) T.start = p.slice();
+  else if (T.pts.length >= needN(t) && needN(t) !== Infinity) {
+    const r = t.done(T.pts); T.pts = [];
+    if (!r || (Array.isArray(r) && !r.length)) toast('Bu ölçülerle şekil oluşmadı');
+    else { Array.isArray(r) ? addCurves(ed, r) : addGroup(ed, r); commit(t.name); }
+  }
+  renderVals(); dirty();
+}
+function finishSpline(closed) { const r = TOOLS.spl.done(T.pts, closed); T.pts = []; if (r.length) { addCurves(ed, r); commit('Eğri'); } renderVals(); dirty(); }
+function finishStep() { // ✓: zinciri ya da eğriyi bitir
+  if (!T) return;
+  if (T.id === 'spl') return finishSpline(false);
+  if (Object.keys(T.lock).length && T.pts.length) return placePoint(TOOLS[T.id].apply(T.pts, T.cur, T.lock));
+  T.pts = []; renderVals(); dirty();
+}
+// serbest el eğrisi: Ramer–Douglas–Peucker ile sadeleştir
+function rdp(pts, e) {
+  if (pts.length < 3) return pts; let k = 0, dm = 0; const a = pts[0], b = pts[pts.length - 1], ab = nrm(sub(b, a));
+  for (let i = 1; i < pts.length - 1; i++) { const d = dist(a, b) < 1e-12 ? dist(pts[i], a) : Math.abs(crs(ab, sub(pts[i], a))); if (d > dm) { dm = d; k = i; } }
+  return dm > e ? [...rdp(pts.slice(0, k + 1), e).slice(0, -1), ...rdp(pts.slice(k), e)] : [a, b];
+}
+/* Köşe yuvarlatma / pah: köşeye dokun ve sürükle (ölçü canlı büyür) ya da değeri yazıp dokun */
+function findCorner(q) {
+  const sk = ed, R = SNAPR() * 1.5, qs = P(sk, q); let best = null, bd = R;
+  for (const c of sk.curves) if (c.t === 'line') for (const e of [c.a, c.b]) {
+    const s = P(sk, e), d = Math.hypot(s[0] - qs[0], s[1] - qs[1]); if (d >= bd) continue;
+    const o = sk.curves.filter(x => x !== c && x.t === 'line' && (same(x.a, e) || same(x.b, e))); if (o.length === 1) { bd = d; best = [c, o[0], e]; }
+  }
+  if (!best) return null;
+  const [l1, l2, V] = best, o1 = same(l1.a, V) ? l1.b : l1.a, o2 = same(l2.a, V) ? l2.b : l2.a, d1 = nrm(sub(o1, V)), d2 = nrm(sub(o2, V));
+  const th = Math.acos(Math.max(-1, Math.min(1, dot(d1, d2))));
+  return th < 1e-3 || th > Math.PI - 1e-3 ? null : { l1, l2, V, d1, d2, th, max: Math.min(dist(V, o1), dist(V, o2)) };
+}
+// k: köşe, tl: köşeden kesim noktasına uzaklık → {t1, t2, cur: eklenecek eğri}
+function cornerGeom(k, tl, pah) {
+  tl = Math.max(0, Math.min(tl, k.max)); const t1 = add(k.V, mul(k.d1, tl)), t2 = add(k.V, mul(k.d2, tl));
+  if (pah) return { t1, t2, tl, cur: { t: 'line', a: t1, b: t2 } };
+  const r = tl * Math.tan(k.th / 2), cc = add(k.V, mul(nrm(add(k.d1, k.d2)), r / Math.sin(k.th / 2)));
+  const a1 = ang(sub(t1, cc)), a2 = ang(sub(t2, cc)), ccw = wrap(a2, a1) - a1 < Math.PI;
+  return { t1, t2, tl, r, cur: ccw ? { t: 'arc', c: cc, r, a0: a1, a1: wrap(a2, a1) } : { t: 'arc', c: cc, r, a0: a2, a1: wrap(a1, a2) } };
+}
+// yazılan değer: yuvarlatmada yarıçap, pahta kesim uzunluğu
+const valToTl = (k, v, pah) => pah ? v : v / Math.tan(k.th / 2);
+function applyCorner(k, tl, pah) {
+  const g = cornerGeom(k, tl, pah); if (g.tl < 1e-6) return;
+  if (tl > k.max + 1e-9) toast(pah ? 'Pah bu köşe için çok büyük, en büyüğü uygulandı' : 'Yarıçap bu köşe için çok büyük, en büyüğü uygulandı');
+  [k.l1, k.l2].forEach(l => { if (l.g) breakGroup(ed, l.g); });
+  if (same(k.l1.a, k.V)) k.l1.a = g.t1; else k.l1.b = g.t1; if (same(k.l2.a, k.V)) k.l2.a = g.t2; else k.l2.b = g.t2;
+  addCurves(ed, [g.cur]); commit(pah ? 'Köşe pah' : 'Köşe yuvarlat');
+}
+function trimNear(sk, q) {
+  const R = SNAPR(); let best = null, bd = R;
+  const qs = P(sk, q);
+  for (const c of sk.curves) { const n = nearest(c, q), s = P(sk, n.p), d = Math.hypot(s[0] - qs[0], s[1] - qs[1]); if (d < bd) { bd = d; best = c; } }
+  if (!best) return false;
+  const rest = trimAt(sk, best, q), i = sk.curves.indexOf(best);
+  if (best.g) breakGroup(sk, best.g);
+  sk.curves.splice(i, 1, ...rest); touch(sk); return true;
+}
+
+/* ---------- ölçüm (ana ekranda ve çizimde) ---------- */
+function measureTap(x, y) {
+  const sks = DOC.sketches.filter(s => !s.hidden), R = SNAPR();
+  let bp = null, bd = R, onC = null, cd = R;
+  for (const sk of sks) for (const c of sk.curves) {
+    for (const [p] of keyPts(c)) { const s = P(sk, p), d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; bp = toW(sk, p); } }
+    const q = scrToL(sk, x, y); if (q) { const n = nearest(c, q), s = P(sk, n.p), d = Math.hypot(s[0] - x, s[1] - y); if (d < cd) { cd = d; onC = [sk, c]; } }
+  }
+  if (!bp && !onC) for (const sk of sks) { const q = scrToL(sk, x, y); if (!q) continue; const Rg = cache(sk).R.filter(r => inRegion(q, r)).sort((a, b) => a.area - b.area)[0]; if (Rg) return showMeas([['Alan', fmt(Rg.area) + ' mm²'], ['Çevre', fmt([Rg.outer, ...Rg.holes].reduce((s, P_) => s + P_.reduce((t, p, i) => t + dist(p, P_[(i + 1) % P_.length]), 0), 0)) + ' mm']], null); }
+  if (!bp && onC) { const [, c] = onC; T.M = []; return showMeas(c.t === 'arc' ? (c.full ? [['Çap', fmt(2 * c.r) + ' mm'], ['Yarıçap', fmt(c.r) + ' mm'], ['Çevre', fmt(TAU * c.r) + ' mm']] : [['Yarıçap', fmt(c.r) + ' mm'], ['Yay boyu', fmt(curveLen(c)) + ' mm'], ['Açı', fmt((c.a1 - c.a0) / D2R, 1) + '°']]) : [['Uzunluk', fmt(curveLen(c)) + ' mm']], null); }
+  if (!bp) { const q = scrToL(ed || { plane: GROUND }, x, y); if (!q) return; bp = toW(ed || { plane: GROUND }, q); }
+  if (T.M.length >= 2) T.M = [];
+  T.M.push(bp);
+  if (T.M.length === 2) { const [a, b] = T.M, d = b.clone().sub(a); showMeas([['Mesafe', fmt(d.length()) + ' mm'], ['ΔX', fmt(d.x) + ' mm'], ['ΔY', fmt(d.y) + ' mm'], ['ΔZ', fmt(d.z) + ' mm']]); }
+  else showMeas([['Nokta', 'ikinci noktaya dokun']]);
+  dirty();
+}
+function showMeas(rows) { const m = $('#meas'); m.innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join(''); m.hidden = false; dirty(); }
+
+/* ---------- ekrana çizim (2B katman) ---------- */
+const COL = { line: '#f2f2f2', dim: '#c9c9c9', cons: '#8d8d8d', sel: '#4a8cff', prev: '#6aa2ff', reg: 'rgba(205,205,205,.17)', regSel: 'rgba(74,140,255,.33)', regHome: 'rgba(205,205,205,.12)' };
+function trace(sk, pts, close) {
+  let pen = false;
+  for (const p of pts) { const s = P(sk, p); if (!s[2]) { pen = false; continue; } pen ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); pen = true; }
+  if (close && pen) ctx.closePath();
+}
+function strokeC(sk, c, col, w, dash) {
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash || []);
+  if (c.t === 'pt') { const s = P(sk, c.p); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(s[0], s[1], 3.2, 0, TAU); ctx.fill(); return; }
+  ctx.beginPath(); trace(sk, sample(c).map(o => o.p)); ctx.stroke();
+}
+function regionOf(sk, q) { return cache(sk).R.filter(r => inRegion(q, r)).sort((a, b) => a.area - b.area)[0] || null; }
+function drawSketch(sk) {
+  const editing = sk === ed, C = cache(sk), selR = selRegion && selRegion.sk === sk.id ? regionOf(sk, selRegion.p) : null;
+  for (const R of C.R) {
+    ctx.beginPath(); trace(sk, R.outer, true); R.holes.forEach(h => trace(sk, h, true));
+    ctx.fillStyle = R === selR ? COL.regSel : editing ? COL.reg : COL.regHome; ctx.fill('evenodd');
+  }
+  const hot = !editing && selSk === sk.id;
+  for (const c of sk.curves) {
+    const s = editing && sel.has(c.id);
+    strokeC(sk, c, s || hot ? COL.sel : c.cons ? COL.cons : editing ? COL.line : COL.dim, s ? 2.6 : editing ? 1.7 : 1.3, c.cons ? [6, 5] : null);
+  }
+  if (editing) {
+    ctx.setLineDash([]); ctx.fillStyle = COL.line;
+    for (const c of sk.curves) for (const p of ends(c)) { const q = P(sk, p); if (q[2]) { ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, TAU); ctx.fill(); } }
+    const o = P(sk, [0, 0]); if (o[2]) { ctx.fillStyle = COL.sel; ctx.beginPath(); ctx.arc(o[0], o[1], 3.5, 0, TAU); ctx.fill(); }
+  }
+}
+function pill(x, y, text) {
+  ctx.font = '600 13px system-ui,sans-serif'; const w = ctx.measureText(text).width + 14;
+  ctx.fillStyle = 'rgba(16,28,50,.92)'; ctx.strokeStyle = '#3d5f9c'; ctx.lineWidth = 1; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 12, w, 24, 6); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, x, y + .5);
+}
+function curPoint() { const t = TOOLS[T.id]; return T.pts.length && Object.keys(T.lock).length && t.apply ? t.apply(T.pts, T.cur, T.lock) : T.cur; }
+function drawOverlay() {
+  for (const sk of DOC.sketches) if (!sk.hidden || sk === ed) drawSketch(sk);
+  if (ed && T) {
+    const t = TOOLS[T.id];
+    if (T.corner && T.corner.tl > 0) { const g = cornerGeom(T.corner.k, T.corner.tl, T.corner.pah); strokeC(ed, g.cur, COL.prev, 2.4); const s = P(ed, lerp(g.t1, g.t2, .5)); pill(s[0], s[1] - 22, T.corner.pah ? 'Pah ' + fmt(g.tl) + ' mm' : 'R ' + fmt(g.r) + ' mm'); }
+    if (T.free && T.free.length > 1) { ctx.beginPath(); trace(ed, T.free); ctx.strokeStyle = COL.prev; ctx.lineWidth = 2; ctx.setLineDash([]); ctx.stroke(); }
+    const cp = !t.special && T.cur && curPoint();
+    if (cp && T.pts.length) {
+      for (const c of t.prev(T.pts, cp)) strokeC(ed, c, COL.prev, 2, c.cons ? [5, 5] : null);
+      const f = t.fields(T.pts, cp).filter(f => f[2] !== '');
+      if (f.length) { const s = P(ed, cp); pill(s[0], s[1] - 30, f.map(([k, , u, v]) => fmt(T.lock[k] ?? v, 1) + (u === '°' ? '°' : ' ' + u)).join(' · ')); }
+    }
+    ctx.fillStyle = COL.sel; for (const p of T.pts) { const s = P(ed, p); ctx.beginPath(); ctx.arc(s[0], s[1], 4, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = COL.sel; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    for (const [a, b] of GUIDE) { ctx.beginPath(); trace(ed, [a, b]); ctx.stroke(); }
+    if (cp && T.snapK && T.snapK !== 'ızgara') {
+      const s = P(ed, cp); ctx.setLineDash([]); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s[0], s[1], 7, 0, TAU); ctx.stroke();
+      ctx.font = '600 11px system-ui'; ctx.fillStyle = '#9cc0ff'; ctx.textAlign = 'left'; ctx.fillText(T.snapK, s[0] + 10, s[1] + 16);
+    }
+  }
+  if (T && T.id === 'measure' && T.M.length) {
+    const S = T.M.map(scr); ctx.fillStyle = '#ffd166'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([]);
+    S.forEach(s => { ctx.beginPath(); ctx.arc(s[0], s[1], 4.5, 0, TAU); ctx.fill(); });
+    if (S.length === 2) { ctx.beginPath(); ctx.moveTo(S[0][0], S[0][1]); ctx.lineTo(S[1][0], S[1][1]); ctx.stroke(); pill((S[0][0] + S[1][0]) / 2, (S[0][1] + S[1][1]) / 2 - 16, fmt(T.M[0].distanceTo(T.M[1])) + ' mm'); }
+  }
+  syncDims();
+}
+
+/* ---------- seçili eğrilerin ölçü kutucukları (dokun, yaz, Enter) ---------- */
+function dimList() {
+  if (!ed || T || !sel.size) return [];
+  const out = [], gs = new Set(), sk = ed;
+  const prop = (before, cs, skip) => cs.forEach((c, i) => ends(c).forEach((e, j) => before[i][j] && !same(before[i][j], e) && movePoint(sk, before[i][j], e, skip)));
+  for (const id of sel) {
+    const c = byId(sk, id); if (!c) continue;
+    const g = c.g && sk.groups[c.g];
+    if (g) {
+      if (gs.has(c.g)) continue; gs.add(c.g); const gid = c.g, set = f => v => { f(v); regenGroup(sk, gid); };
+      if (g.k === 'rect') { const L = groupCurves(g); out.push({ key: gid + 'W', p: lerp(L[0].a, L[0].b, .5), v: g.w, set: set(v => g.w = v) }, { key: gid + 'H', p: lerp(L[1].a, L[1].b, .5), v: g.h, set: set(v => g.h = v) }); }
+      if (g.k === 'ngon') out.push({ key: gid + 'D', p: g.c, v: 2 * g.r, pre: 'Ø ', set: set(v => g.r = v / 2) });
+      if (g.k === 'slot') { const u = nrm(sub(g.c2, g.c1)); out.push({ key: gid + 'L', p: lerp(g.c1, g.c2, .5), v: dist(g.c1, g.c2), set: set(v => g.c2 = add(g.c1, mul(u, v))) }, { key: gid + 'W', p: add(g.c2, mul(u, g.w / 2)), v: g.w, set: set(v => g.w = v) }); }
+      continue;
+    }
+    if (c.t === 'line') out.push({ key: id + 'L', p: lerp(c.a, c.b, .5), v: dist(c.a, c.b), set: v => { const o = c.b; c.b = add(c.a, mul(nrm(sub(c.b, c.a)), v)); movePoint(sk, o, c.b, new Set([id])); } });
+    if (c.t === 'arc') out.push({ key: id + 'R', p: c.full ? c.c : arcPt(c.c, c.r, (c.a0 + c.a1) / 2), v: c.full ? 2 * c.r : c.r, pre: c.full ? 'Ø ' : 'R ', set: v => { const b = [ends(c)]; c.r = c.full ? v / 2 : v; prop(b, [c], new Set([id])); } });
+  }
+  return out;
+}
+const DIMS = new Map();
+function parseNum(s) { s = String(s).trim().replace(/,/g, '.').replace(/[Øø R]/g, ''); if (!s || !/^[\d.+\-*/() ]+$/.test(s)) return NaN; try { return +Function('"use strict";return (' + s + ')')(); } catch (e) { return NaN; } }
+function syncDims() {
+  const L = dimList(), keep = new Set(), box = $('#dims');
+  for (const d of L) {
+    keep.add(d.key); let el = DIMS.get(d.key);
+    if (!el) {
+      el = document.createElement('input'); el.inputMode = 'decimal'; el.setAttribute('aria-label', 'Ölçü'); box.append(el); DIMS.set(d.key, el);
+      el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') el.blur(); if (e.key === 'Escape') { el.dataset.cancel = 1; el.blur(); } });
+      el.addEventListener('focus', () => { el.value = fmt(el.D.v, 3).replace(/\./g, ''); el.select(); });
+      el.addEventListener('blur', () => {
+        const v = parseNum(el.value), d0 = el.D; delete el.dataset.focus;
+        if (!el.dataset.cancel && v > 0 && Math.abs(v - d0.v) > 1e-9) { d0.set(v); commit('Ölçü'); }
+        delete el.dataset.cancel; dirty();
+      });
+    }
+    el.D = d; const s = P(ed, d.p); el.style.left = s[0] + 'px'; el.style.top = (s[1] - 18) + 'px'; el.style.display = s[2] ? '' : 'none';
+    if (document.activeElement !== el) el.value = (d.pre || '') + fmt(d.v);
+  }
+  for (const [k, el] of DIMS) if (!keep.has(k) && document.activeElement !== el) { el.remove(); DIMS.delete(k); }
+}
+
+/* ---------- değer çubuğu (alt orta): ölçü yaz, ✓ ile uygula ---------- */
+let valsSig = '';
+function renderVals() {
+  const box = $('#vals'), hint = $('#hint');
+  if (box.contains(document.activeElement) && valsSig.startsWith(T ? T.id + '|' + T.pts.length : '-')) return updVals();
+  let html = '', sig = '-';
+  if (T) {
+    const t = TOOLS[T.id], h = hintOf(t); hint.textContent = h[Math.min(T.pts.length, h.length - 1)]; hint.hidden = false;
+    let F = t.special ? (t.corner ? [['V', T.id === 'chamfer' ? 'Pah' : 'Yarıçap', 'mm', T.id === 'chamfer' ? SET.chamR || 2 : SET.filR]] : []) : t.fields(T.pts, T.cur);
+    sig = T.id + '|' + T.pts.length + '|' + F.map(f => f[0]).join();
+    html = F.map(([k, l, u]) => `<label>${l}${u ? ' (' + u + ')' : ''}<input data-k="${k}" inputmode="decimal" autocomplete="off" aria-label="${l}"></label>`).join('');
+    const fin = (t.chain || T.id === 'spl') && T.pts.length;
+    if ((F.length && (!t.special || t.corner)) || fin) html += `<button class="vb ok" id="vOk" aria-label="Uygula">✓</button>`;
+    html += `<button class="vb" id="vX" aria-label="${T.pts.length ? 'Vazgeç' : 'Aracı kapat'}">✕</button>`;
+  } else {
+    hint.hidden = !ed; hint.textContent = ed ? 'Bir araç seç · çizgiye dokunup ölçüsünü yaz ya da uç noktasını sürükle' : '';
+    const sk = !ed && selSk && DOC.sketches.find(s => s.id === selSk);
+    if (sk) { sig = 'ctx' + sk.id; html = `<button class="vb" id="cEdit">✎ Düzenle</button><button class="vb" id="cHide">${sk.hidden ? 'Göster' : 'Gizle'}</button><button class="vb" id="cDel">Sil</button>`; }
+    else if (ed && sel.size) { sig = 'sel' + sel.size; html = `<span style="padding:0 8px;color:#bbb">${sel.size} seçili</span><button class="vb" id="sCons">Yardımcı</button><button class="vb" id="sDel">Sil</button><button class="vb" id="sNone">✕</button>`; }
+  }
+  if (sig !== valsSig || !html) { valsSig = sig; box.innerHTML = html; box.hidden = !html; wireVals(); }
+  updVals();
+}
+function updVals() {
+  if (!T) return; const t = TOOLS[T.id];
+  const F = t.special ? (t.corner ? [['V', '', '', T.corner && T.corner.tl ? (T.corner.pah ? T.corner.tl : cornerGeom(T.corner.k, T.corner.tl).r) : (T.id === 'chamfer' ? SET.chamR || 2 : SET.filR)]] : []) : t.fields(T.pts, curPoint() || T.cur);
+  for (const [k, , , v] of F) { const el = $(`#vals input[data-k="${k}"]`); if (el) { el.placeholder = fmt(v, 2); el.classList.toggle('lock', T.lock[k] != null); } }
+}
+function wireVals() {
+  const q = s => $('#vals ' + s);
+  $('#vals').querySelectorAll('input').forEach(el => {
+    el.oninput = () => { const v = parseNum(el.value); if (el.value.trim() === '' || isNaN(v)) delete T.lock[el.dataset.k]; else T.lock[el.dataset.k] = v; updVals(); dirty(); };
+    el.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { valsOk(); } if (e.key === 'Escape') el.blur(); };
+  });
+  if (q('#vOk')) q('#vOk').onclick = valsOk;
+  if (q('#vX')) q('#vX').onclick = () => { if (!cancelStep()) setTool(null); };
+  if (q('#cEdit')) q('#cEdit').onclick = () => enterSketch(DOC.sketches.find(s => s.id === selSk));
+  if (q('#cHide')) q('#cHide').onclick = () => { const s = DOC.sketches.find(s => s.id === selSk); s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); };
+  if (q('#cDel')) q('#cDel').onclick = () => delSketch(selSk);
+  if (q('#sCons')) q('#sCons').onclick = () => toggleCons();
+  if (q('#sDel')) q('#sDel').onclick = () => delSel();
+  if (q('#sNone')) q('#sNone').onclick = () => { sel.clear(); refreshUI(); dirty(); };
+}
+function valsOk() {
+  if (!T) return; const t = TOOLS[T.id];
+  if (t.corner) { const v = T.lock.V; if (v > 0) { if (T.id === 'chamfer') SET.chamR = v; else SET.filR = v; saveSet(); toast('Şimdi köşeye dokun'); } return; }
+  if (Object.keys(T.lock).length && T.pts.length) { const p = t.apply(T.pts, T.cur, T.lock); T.cur = p; placePoint(p); $('#vals input')?.focus(); return; }
+  finishStep();
+}
+
+/* ---------- dokunma, kalem, fare ---------- */
+const PT = new Map(); let G = null, penSeen = false, lastTap = null;
+const rel = e => { const r = ov.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+function orbit(dx, dy) { cam.az -= dx * .008; cam.el = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, cam.el + dy * .008)); dirty(); }
+function panBy(dx, dy) {
+  const k = 2 * cam.d * Math.tan(camera.fov * Math.PI / 360) / H(), m = camera.matrixWorld.elements;
+  cam.t.addScaledVector(new THREE.Vector3(m[0], m[1], m[2]), -dx * k).addScaledVector(new THREE.Vector3(m[4], m[5], m[6]), dy * k); dirty();
+}
+function zoomAt(x, y, f) {
+  f = Math.max(.2, Math.min(5, f)); const nd = Math.max(.5, Math.min(2e5, cam.d * f)); f = nd / cam.d;
+  const pl = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), w = new THREE.Vector3(); camUpdate();
+  const r = rayAt(x, y); if (!r.intersectPlane(pl, w) || w.distanceTo(camera.position) > cam.d * 20) w.copy(cam.t);
+  cam.t.sub(w).multiplyScalar(f).add(w); cam.d = nd; dirty();
+}
+ov.addEventListener('contextmenu', e => e.preventDefault());
+ov.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = rel(e); zoomAt(x, y, Math.exp(e.deltaY * (e.deltaMode ? .05 : .0015))); }, { passive: false });
+ov.addEventListener('pointerdown', e => {
+  closeFly(); closeDD(); if (document.activeElement && document.activeElement.blur && document.activeElement !== document.body) document.activeElement.blur();
+  ov.setPointerCapture(e.pointerId); ptrKind = e.pointerType;
+  if (e.pointerType === 'pen' && !penSeen) { penSeen = true; toast('Kalem algılandı: kalem çizer, parmak döndürür'); }
+  const [x, y] = rel(e); PT.set(e.pointerId, { x, y, x0: x, y0: y, t0: performance.now() });
+  if (PT.size === 2) { abortGesture(); const [a, b] = [...PT.values()]; G = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), m: [(a.x + b.x) / 2, (a.y + b.y) / 2] }; return; }
+  if (PT.size > 2) return;
+  if (e.pointerType === 'mouse' && (e.button === 1 || e.button === 2 || e.shiftKey)) { G = { kind: e.button === 2 ? 'orbit' : 'pan', x, y }; return; }
+  const drawer = e.pointerType !== 'touch' || !penSeen;
+  if (T && (drawer || T.id === 'measure')) { G = { kind: 'tool', x0: x, y0: y, x, y }; toolDown(x, y); }
+  else if (ed && drawer) { G = { kind: 'edit', x0: x, y0: y, x, y }; editDown(x, y); }
+  else G = { kind: 'tap', x0: x, y0: y, x, y };
+  dirty();
+});
+ov.addEventListener('pointermove', e => {
+  const [x, y] = rel(e), p = PT.get(e.pointerId);
+  if (!p) { if (T && ed && e.pointerType === 'mouse' && !TOOLS[T.id].special) { const s = snap(x, y, { from: T.pts[T.pts.length - 1], extra: T.pts }); if (s) { T.cur = s.p; T.snapK = s.k; updVals(); dirty(); } } return; }
+  const dx = x - p.x, dy = y - p.y; p.x = x; p.y = y;
+  if (!G) return;
+  const moved = Math.hypot(x - (G.x0 ?? x), y - (G.y0 ?? y)) > 8; if (moved) G.moved = true;
+  if (G.kind === 'pinch') {
+    if (PT.size < 2) return; const [a, b] = [...PT.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    if (G.d > 0 && d > 0) zoomAt(m[0], m[1], G.d / d); panBy(m[0] - G.m[0], m[1] - G.m[1]); G.d = d; G.m = m; return;
+  }
+  if (G.kind === 'orbit') return orbit(dx, dy);
+  if (G.kind === 'pan') return panBy(dx, dy);
+  if (G.kind === 'tap') { if (G.moved) G.kind = 'orbit'; return; }
+  if (G.kind === 'tool') return toolMove(x, y);
+  if (G.kind === 'edit') return editMove(x, y, dx, dy);
+});
+const endPtr = e => {
+  const [x, y] = rel(e); PT.delete(e.pointerId); const g = G;
+  if (!g) return; if (PT.size) { if (g.kind === 'pinch') G = { kind: 'none' }; return; }
+  G = null; if (e.type === 'pointercancel') { abortGesture(g); return; }
+  if (g.kind === 'tool') toolUp(x, y, g);
+  else if (g.kind === 'edit') editUp(x, y, g);
+  else if (g.kind === 'tap' && !g.moved) homeTap(x, y);
+  dirty();
+};
+ov.addEventListener('pointerup', endPtr); ov.addEventListener('pointercancel', endPtr);
+function abortGesture(g = G) { // ikinci parmak gelince yarım kalan işi geri al
+  if (!g) return;
+  if (g.kind === 'tool' && g.placed && T && T.pts.length === 1) { T.pts = []; if (TOOLS[T.id].chain) T.start = null; renderVals(); }
+  if (g.kind === 'tool' && T) { T.corner = null; T.free = null; if (g.trimmed) commit('Kırp'); }
+  if (g.kind === 'edit' && g.snap) { restoreEd(g.snap); touch(ed); }
+}
+
+/* araç hareketleri */
+function toolDown(x, y) {
+  const t = TOOLS[T.id];
+  if (T.id === 'measure') return;
+  if (!ed) return;
+  const q = scrToL(ed, x, y); if (!q) return;
+  if (t.corner) { const k = findCorner(q); G.corner = k ? { k, pah: T.id === 'chamfer', tl: 0 } : null; T.corner = G.corner; return; }
+  if (T.id === 'trim') { G.trimmed = trimNear(ed, q); G.lq = [x, y]; dirty(); return; }
+  if (T.id === 'spl' && VAR('spl') === 'Serbest el') { const s = snap(x, y); T.free = [s && ['uç', 'kesişim', 'merkez', 'orta'].includes(s.k) ? s.p : q]; return; }
+  const s = snap(x, y, { from: T.pts[T.pts.length - 1], extra: T.pts }); if (!s) return;
+  T.cur = s.p; T.snapK = s.k;
+  if (!T.pts.length) { placePoint(s.p); G.placed = true; }
+  updVals();
+}
+function toolMove(x, y) {
+  if (T.id === 'measure') { if (G.moved && ptrKind !== 'pen') { G.kind = 'orbit'; } return; }
+  if (!ed) return;
+  const q = scrToL(ed, x, y); if (!q) return;
+  if (G.corner) {
+    const k = G.corner.k, b = nrm(add(k.d1, k.d2)); let tl = Math.max(0, dot(sub(q, k.V), b)) * Math.cos(k.th / 2);
+    if (SET.snap) { const st = gridStep() / 10; tl = Math.round(tl / st) * st; }
+    G.corner.tl = Math.min(tl, k.max); updVals(); dirty(); return;
+  }
+  if (T.id === 'trim') { // üstünden geçilen parçaları sil
+    const [lx, ly] = G.lq, n = Math.ceil(Math.hypot(x - lx, y - ly) / 6);
+    for (let i = 1; i <= n; i++) { const qq = scrToL(ed, lx + (x - lx) * i / n, ly + (y - ly) * i / n); if (qq && trimNear(ed, qq)) G.trimmed = true; }
+    G.lq = [x, y]; dirty(); return;
+  }
+  if (T.free) { const l = T.free[T.free.length - 1], s = P(ed, l); if (Math.hypot(s[0] - x, s[1] - y) > 3) T.free.push(q); dirty(); return; }
+  const s = snap(x, y, { from: T.pts[T.pts.length - 1], extra: T.pts }); if (!s) return;
+  T.cur = s.p; T.snapK = s.k; updVals(); dirty();
+}
+function toolUp(x, y, g) {
+  const t = TOOLS[T.id];
+  if (T.id === 'measure') { if (!g.moved) measureTap(x, y); return; }
+  if (!ed) return;
+  if (t.corner) {
+    const c = g.corner; T.corner = null;
+    if (!c) return toast('İki çizginin birleştiği bir köşeye dokun');
+    if (g.moved && c.tl > 0) applyCorner(c.k, c.tl, c.pah);
+    else if (!g.moved) { const v = T.lock.V ?? (c.pah ? SET.chamR || 2 : SET.filR); applyCorner(c.k, valToTl(c.k, v, c.pah), c.pah); }
+    renderVals(); return;
+  }
+  if (T.id === 'trim') { if (g.trimmed) commit('Kırp'); else toast('Burada kırpılacak parça yok'); return; }
+  if (T.free) {
+    const F = T.free; T.free = null; if (F.length < 2) return;
+    const e = 1.2 / pxPerMm(ed, F[0]); let pts = rdp(F, e); const s = snap(x, y), closed = pts.length > 3 && Math.hypot(...sub(P(ed, pts[0]), P(ed, pts[pts.length - 1])).slice(0, 2)) < SNAPR();
+    if (closed) pts = pts.slice(0, -1); else if (s && ['uç', 'kesişim', 'merkez', 'orta'].includes(s.k)) pts[pts.length - 1] = s.p;
+    if (pts.length >= 2) { addCurves(ed, [{ t: 'spl', p: pts, closed }]); commit('Serbest eğri'); }
+    return;
+  }
+  if (g.placed && !g.moved) return; // ilk nokta basınca kondu
+  const s = snap(x, y, { from: T.pts[T.pts.length - 1], extra: T.pts }); if (!s) return;
+  T.cur = s.p; T.snapK = s.k; placePoint(curPoint());
+}
+
+/* çizim düzenleme (araç yokken): uç sürükle, eğri taşı, dokunarak seç */
+const cloneEd = () => JSON.stringify({ c: ed.curves, g: ed.groups });
+const restoreEd = s => { const o = JSON.parse(s); ed.curves = o.c; ed.groups = o.g; };
+function editDown(x, y) {
+  const q = scrToL(ed, x, y); if (!q) return; const R = SNAPR();
+  let h = null, hd = R;
+  for (const c of ed.curves) for (const [p, k] of keyPts(c)) { if (k === 'orta') continue; const s = P(ed, p), d = Math.hypot(s[0] - x, s[1] - y); if (d < hd) { hd = d; h = { p, k, c }; } }
+  let cc = null, cd = R * .9;
+  for (const c of ed.curves) { const n = nearest(c, q), s = P(ed, n.p), d = Math.hypot(s[0] - x, s[1] - y); if (d < cd) { cd = d; cc = c; } }
+  Object.assign(G, { h, c: cc, q0: q, snap: cloneEd() });
+}
+function editMove(x, y) {
+  if (!G.moved) return;
+  if (!G.h && !G.c) { G.kind = 'orbit'; return; }
+  restoreEd(G.snap); touch(ed);
+  if (G.h) {
+    const { p: from, k, c } = G.h, s = snap(x, y, { not: from, skip: new Set([c.id]) }); if (!s) return; const to = s.p;
+    const cur = byId(ed, c.id), gr = cur.g && ed.groups[cur.g];
+    if (k === 'merkez' && (cur.t === 'arc' || cur.t === 'ell')) { if (gr && gr.k === 'slot') { if (same(gr.c1, from)) gr.c1 = to; else gr.c2 = to; regenGroup(ed, cur.g); } else moveCurves(ed, [cur.id], sub(to, from)); }
+    else if (gr && dragGroup(ed, cur.g, gr, from, to)) {}
+    else movePoint(ed, from, to);
+  } else {
+    if (!sel.has(G.c.id)) { sel.clear(); sel.add(G.c.id); }
+    const q = scrToL(ed, x, y); if (!q) return; let d = sub(q, G.q0);
+    if (SET.snap) { const g = gridStep(); d = [Math.round(d[0] / g) * g, Math.round(d[1] / g) * g]; }
+    moveCurves(ed, [...sel], d);
+  }
+  touch(ed); dirty();
+}
+function dragGroup(sk, gid, g, from, to) {
+  if (g.k === 'rect') {
+    const C = groupCurves(g).map(l => l.a), i = C.findIndex(p => same(p, from)); if (i < 0) return false;
+    const o = C[(i + 2) % 4], u = dir(g.ang), v = [-u[1], u[0]], d = sub(to, o), du = dot(d, u), dv = dot(d, v);
+    if (Math.abs(du) < 1e-6 || Math.abs(dv) < 1e-6) return true;
+    Object.assign(g, { c: add(o, add(mul(u, du / 2), mul(v, dv / 2))), w: Math.abs(du), h: Math.abs(dv) }); regenGroup(sk, gid); return true;
+  }
+  if (g.k === 'ngon') { const C = groupCurves(g).map(l => l.a), i = C.findIndex(p => same(p, from)); if (i < 0) return false; g.r = Math.max(1e-6, dist(g.c, to)); g.ang = ang(sub(to, g.c)) - i * TAU / g.n; regenGroup(sk, gid); return true; }
+  if (g.k === 'slot') { g.w = Math.max(1e-6, 2 * Math.abs(crs(nrm(sub(g.c2, g.c1)), sub(to, g.c1)))); regenGroup(sk, gid); return true; }
+  return false;
+}
+function editUp(x, y, g) {
+  if (g.moved && (g.h || g.c)) { commit('Taşı'); return; }
+  if (g.moved) return;
+  if (g.c) { sel.has(g.c.id) ? sel.delete(g.c.id) : sel.add(g.c.id); selRegion = null; }
+  else { const q = scrToL(ed, x, y), R = q && regionOf(ed, q); if (R && !sel.size) selRegion = { sk: ed.id, p: q }; else { sel.clear(); selRegion = null; } }
+  refreshUI();
+}
+function homeTap(x, y) {
+  if (ed) { sel.clear(); selRegion = null; refreshUI(); return; }
+  const R = SNAPR(); let hit = null, bd = R, reg = null;
+  for (const sk of DOC.sketches) { if (sk.hidden) continue; const q = scrToL(sk, x, y); if (!q) continue;
+    for (const c of sk.curves) { const n = nearest(c, q), s = P(sk, n.p), d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; hit = sk; } }
+    if (!hit && !reg) { const r = regionOf(sk, q); if (r) reg = { sk: sk.id, p: q, s: sk }; } }
+  const now = performance.now(), sk = hit || (reg && reg.s);
+  if (sk && lastTap && now - lastTap.t < 380 && lastTap.id === sk.id && Math.hypot(lastTap.x - x, lastTap.y - y) < 30) { lastTap = null; return enterSketch(sk); }
+  lastTap = sk ? { t: now, id: sk.id, x, y } : null;
+  selSk = sk ? sk.id : null; selRegion = !hit && reg ? { sk: reg.sk, p: reg.p } : null;
+  refreshUI(); dirty();
+}
+
+/* ---------- simgeler (24×24, çizgi) ---------- */
+const IC = {
+  model: '<path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="#6b6b6b" stroke="none"/><path d="M12 7l4.5 2.5L12 12 7.5 9.5z" fill="#3b82f6" stroke="none"/><path d="M7.5 9.5L12 12v5.2l-4.5-2.5z" fill="#22c55e" stroke="none"/><path d="M16.5 9.5V14.7L12 17.2V12z" fill="#ef4444" stroke="none"/>',
+  vis: '<path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3z" fill="#6b6b6b" stroke="none"/><circle cx="12" cy="12" r="5.2" fill="#f0abfc" stroke="none"/><path d="M12 6.8a5.2 5.2 0 015.2 5.2H12z" fill="#fde047" stroke="none"/><path d="M17.2 12A5.2 5.2 0 0112 17.2V12z" fill="#86efac" stroke="none"/><path d="M12 17.2A5.2 5.2 0 016.8 12H12z" fill="#93c5fd" stroke="none"/><circle cx="12" cy="12" r="2" fill="#fff" stroke="none" opacity=".7"/>',
+  draw: '<rect x="3" y="4" width="18" height="13" rx="1.5"/><path d="M12 7.5l3 1.7v3.4L12 14.3 9 12.6V9.2z"/><path d="M9 21h6M12 17v4"/><path d="M16 16h3" stroke-width="1.2"/>',
+  items: '<path d="M12 3l9 4.5-9 4.5-9-4.5z" fill="currentColor" stroke="none"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+  sketch: '<path d="M4 20a16 16 0 0116-16" stroke-dasharray="1.5 2.5"/><circle cx="15" cy="15" r="5"/><path d="M15 12.5v5M12.5 15h5"/>',
+  insert: '<rect x="4" y="4" width="16" height="16" rx="3" fill="#bdbdbd" stroke="none"/><path d="M12 8v8M8 12h8" stroke="#2b2b2b" stroke-width="2.2"/>',
+  construct: '<path d="M4 6l9 4v10l-9-4z"/><path d="M13 10l7-4" stroke-dasharray="2 2"/><circle cx="9" cy="13" r="1.4" fill="currentColor"/><path d="M3 21l6-8 11 -4" stroke-dasharray="2 2" stroke-width="1.2"/>',
+  transform: '<path d="M12 12V3M12 3l-2.5 2.5M12 3l2.5 2.5"/><path d="M12 12l-7.5 4.5M4.5 16.5l3.4.1M4.5 16.5l1.7-3"/><path d="M12 12l7.5 4.5M19.5 16.5l-3.4.1M19.5 16.5l-1.7-3"/><circle cx="12" cy="12" r="2.3" fill="currentColor"/>',
+  tools: '<path d="M14.5 6.5a3.5 3.5 0 004.7 4.3L12 18l-2-2 7.2-7.2a3.5 3.5 0 01-4.3-4.7l2.1 2.1 1.4-1.4z"/><path d="M5 4l5 5M4 5l1-1M10 9l-1 1"/><path d="M9.5 13.5L4 19l1 1 5.5-5.5"/>',
+  section: '<ellipse cx="12" cy="6" rx="6" ry="2.5"/><path d="M6 6v12c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V6"/><path d="M6 10l6-3M6 14l12-6M6 18l12-6M10 20l8-4" stroke-width="1.3"/>',
+  measure: '<circle cx="9.5" cy="12" r="6.5"/><circle cx="9.5" cy="12" r="2"/><path d="M9.5 18.5H21v-3h-3"/><path d="M13 18.5v-1.5M16 18.5v-1.5" stroke-width="1.2"/>',
+  exit: '<path d="M6 6l12 12M18 6L6 18"/>',
+  line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/><circle cx="19" cy="5" r="1.6" fill="currentColor"/>',
+  arc: '<path d="M5 19A14 14 0 0119 5"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/><circle cx="19" cy="5" r="1.6" fill="currentColor"/>',
+  spl: '<path d="M5 19c0-6 6-4 7-8s1-6 7-6"/><circle cx="5" cy="19" r="1.6" fill="currentColor"/><circle cx="19" cy="5" r="1.6" fill="currentColor"/>',
+  rect: '<rect x="4" y="6" width="16" height="12" rx="1"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+  more: '<circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/>',
+  trim: '<circle cx="6.5" cy="7" r="2.8"/><circle cx="6.5" cy="17" r="2.8"/><path d="M8.7 8.8L20 17M8.7 15.2L20 7"/>',
+  del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  cons: '<rect x="4" y="4" width="14" height="14" stroke-dasharray="2.5 2.5"/><rect x="13" y="14" width="8" height="7" rx="1" fill="currentColor" stroke="none"/><path d="M15 14v-2a2 2 0 014 0v2"/>',
+  magnet: '<path d="M6 3v8a6 6 0 0012 0V3h-4v8a2 2 0 01-4 0V3z"/><path d="M6 7h4M14 7h4"/><path d="M20 2l-2 3h2l-2 3" stroke-width="1.3"/>',
+  axes: '<path d="M12 13V4" stroke="#4ade80"/><path d="M12 13l7 4" stroke="#f87171"/><path d="M12 13l-7 4" stroke="#60a5fa"/><path d="M12 6.5l4 2.3v4.6L12 15.7l-4-2.3V8.8z" fill="#fff" stroke="none" opacity=".9"/>',
+  display: '<path d="M5 9c0-3 3-5 7-5s7 2 7 5v6c0 3-3 5-7 5s-7-2-7-5z" fill="#9a9a9a" stroke="none"/><path d="M5 9c2 2 12 2 14 0" stroke="#d4d4d4"/>',
+  camera: '<path d="M4 8h3.5l1.5-2.5h6L16.5 8H20v11H4z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  plane: '<path d="M3 9.5L12 5l9 4.5-9 4.5z" fill="currentColor" stroke="none"/><path d="M3 13.5l9 4.5 9-4.5" opacity=".5"/>',
+  axis: '<path d="M3 17L21 7" stroke-dasharray="1 3"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+  pOff: '<path d="M4 11l8-4 8 4-8 4z" fill="currentColor" stroke="none"/><path d="M12 15v6M9 19l3 2 3-2"/><path d="M12 3v3"/>',
+  pMid: '<path d="M4 7l8-3 8 3-8 3z"/><path d="M4 12l8-3 8 3-8 3z" fill="currentColor" stroke="none"/><path d="M4 17l8-3 8 3-8 3z"/>',
+  p3: '<path d="M3 12l9-4 9 4-9 4z" fill="currentColor" stroke="none"/><circle cx="5" cy="12" r="1.4" fill="#2b2b2b"/><circle cx="12" cy="9" r="1.4" fill="#2b2b2b"/><circle cx="19" cy="12" r="1.4" fill="#2b2b2b"/>',
+  pCurve: '<path d="M3 15l7-3 7 3-7 3z" fill="currentColor" stroke="none"/><path d="M6 6c4 0 8 2 13 8"/>',
+  pPerp: '<path d="M3 15l9-4 9 4-9 4z" fill="currentColor" stroke="none"/><path d="M12 3v12"/>',
+  pAng: '<path d="M3 14l9-3 9 3-9 3z" fill="currentColor" stroke="none"/><path d="M4 9l16 6" /><path d="M16 6a6 6 0 012 4"/>',
+  pPar: '<path d="M3 9l9-4 9 4-9 4z" fill="currentColor" stroke="none"/><path d="M3 15l9-4 9 4-9 4z"/><circle cx="12" cy="15" r="1.4" fill="currentColor"/>',
+  move: '<path d="M12 4l7 4v8l-7 4-7-4V8z"/><path d="M12 12V2M12 12l8 5M12 12l-8 5"/>',
+  scale: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 7.5l4 2.2v4.6L12 16.5l-4-2.2V9.7z" fill="currentColor" stroke="none"/>',
+  translate: '<ellipse cx="8" cy="7" rx="4" ry="2"/><path d="M4 7v10c0 1.1 1.8 2 4 2s4-.9 4-2V7"/><path d="M14 13h7M18 10l3 3-3 3"/>',
+  pattern: '<path d="M9 4l5 3v6l-5 3-5-3V7z" fill="currentColor" stroke="none"/><path d="M15 9l5 3v6l-5 3-5-3"/>',
+  rotax: '<path d="M8 4l5 3v6l-5 3-5-3V7z" fill="currentColor" stroke="none"/><path d="M20 14a6 6 0 01-9 5"/><path d="M11 19l1.5-2.5M11 19l2.8.5"/>',
+  align: '<path d="M12 3l7 4v8l-7 4-7-4V7z" fill="currentColor" stroke="none"/><path d="M12 21v-8M9 16l3-3 3 3" stroke="#2b2b2b"/>',
+  mirror: '<path d="M3 5l7 4v10l-7-4z" fill="none" stroke-dasharray="2 2"/><path d="M14 9l7-4v10l-7 4z" fill="currentColor" stroke="none"/><path d="M12 3v18"/>',
+  circle: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',
+  circle3: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.6" fill="currentColor"/><circle cx="5" cy="16" r="1.6" fill="currentColor"/><circle cx="19" cy="16" r="1.6" fill="currentColor"/>',
+  ell: '<ellipse cx="12" cy="12" rx="9" ry="5.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+  ngon: '<path d="M12 3l7.8 4.5v9L12 21l-7.8-4.5v-9z"/>',
+  slot: '<rect x="3" y="8" width="18" height="8" rx="4"/><circle cx="7" cy="12" r="1.2" fill="currentColor"/><circle cx="17" cy="12" r="1.2" fill="currentColor"/>',
+  pt: '<circle cx="12" cy="12" r="2.8" fill="currentColor"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3"/>',
+  fillet: '<path d="M4 20V12a8 8 0 018-8h8"/><path d="M4 4h4M4 4v4" stroke-dasharray="1.5 2"/>',
+  chamfer: '<path d="M4 20V11l7-7h9"/><path d="M4 4h4M4 4v4" stroke-dasharray="1.5 2"/>',
+  oface: '<path d="M4 15l8-4 8 4-8 4z" fill="currentColor" stroke="none"/><path d="M12 12V3M9 6l3-3 3 3"/>',
+  fil3: '<path d="M5 9l7-4 7 4v8l-7 4-7-4z" fill="currentColor" stroke="none"/><path d="M5 9l7 4 7-4M12 13v8" stroke="#2b2b2b"/>',
+  extrude: '<path d="M7 9l5-3 5 3v9l-5 3-5-3z" fill="currentColor" stroke="none"/><path d="M12 13V3M9.5 5.5L12 3l2.5 2.5" stroke="#2b2b2b"/>',
+  shell: '<path d="M5 8l7-4 7 4v9l-7 4-7-4z" fill="currentColor" stroke="none"/><path d="M9 9l3-1.7L15 9v5l-3 1.7L9 14z" fill="#2b2b2b" stroke="none"/>',
+  loft: '<ellipse cx="12" cy="7" rx="3" ry="1.5" fill="currentColor" stroke="none"/><path d="M9 7l-4 9c0 1.7 3 3 7 3s7-1.3 7-3l-4-9" fill="currentColor" stroke="none"/>',
+  union: '<circle cx="9" cy="12" r="6" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="6" fill="currentColor" stroke="none"/>',
+  subtract: '<circle cx="9" cy="12" r="6" fill="currentColor" stroke="none"/><circle cx="15" cy="13" r="6" fill="#2b2b2b"/>',
+  intersect: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="13" r="6"/><path d="M12 7a6 6 0 010 11 6 6 0 010-11z" fill="currentColor" stroke="none"/>',
+  split: '<path d="M5 9l7-4 7 4-7 4z" fill="currentColor" stroke="none"/><path d="M5 13l7 4 7-4M5 16l7 4 7-4"/>',
+  revolve: '<path d="M11 5a6 7 0 000 14" fill="currentColor" stroke="none"/><path d="M13 5a6 7 0 010 14z" fill="currentColor" stroke="none" opacity=".6"/><path d="M12 3v18" stroke-dasharray="2 2"/>',
+  sweep: '<path d="M5 19c0-6 2-8 7-8s7-3 7-7" stroke-width="4"/>',
+  replace: '<path d="M5 9l7-4 7 4v8l-7 4-7-4z" fill="currentColor" stroke="none"/><path d="M3 8l9-5 9 5" stroke="#fff"/>',
+  oedge: '<path d="M5 20V10a7 7 0 0114 0v10z"/><path d="M8 20v-9a4 4 0 018 0v9"/>',
+  project: '<path d="M4 9c4-3 9-3 13 2M6 14c4-3 9-3 13 2M8 19c4-3 9-3 13 2"/>',
+  wrap: '<path d="M4 14c0-3 4-5 8-5s8 2 8 5v4H4z" fill="currentColor" stroke="none"/><path d="M14 6l6 3-2 4-6-3z" fill="#fff" stroke="none"/>',
+  box: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  cyl: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/>',
+  sphere: '<circle cx="12" cy="12" r="8.5"/><ellipse cx="12" cy="12" rx="8.5" ry="3"/>',
+  image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.8"/><path d="M21 16l-5-5-9 8"/>',
+  file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h6"/>',
+};
+const icon = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k] || IC.more}</svg>`;
+
+/* ---------- komutlar ---------- */
+const SOON = 'Bu komut sıradaki sürümde gelecek';
+const soon = n => () => toast(n + ': ' + SOON.toLowerCase());
+const C = {}; // id → {n: ad, i: simge, k: kısayol, run, sub, dis, soon, fly, tri}
+const def = (id, o) => (C[id] = o);
+def('ws.model', { n: 'Modelleme', i: 'model', on: () => true, run: () => {} });
+def('ws.vis', { n: 'Görselleştirme', i: 'vis', run: soon('Görselleştirme') });
+def('ws.draw', { n: 'Teknik Resim', i: 'draw', k: 'Ctrl Shift \\', run: soon('Teknik Resim') });
+def('items', { n: 'Öğeler', i: 'items', k: 'Ctrl Alt S', on: () => !$('#items').hidden, run: () => togglePane('items') });
+def('search', { n: 'Ara', i: 'search', k: 'Ctrl F', run: () => togglePane('search') });
+def('sketch', { n: 'Çizim', i: 'sketch', run: () => newSketch() });
+def('insert', { n: 'Ekle', i: 'insert', tri: true, fly: () => [['box', 'Kutu'], ['cyl', 'Silindir'], ['sphere', 'Küre'], ['image', 'Resim'], ['file', 'Dosya içe aktar (STEP)']].map(([i, n]) => ({ id: 'ins.' + i, n, i, soon: true })) });
+def('construct', { n: 'Oluştur', i: 'construct', tri: true, fly: () => [{ id: 'con.plane', n: 'Düzlem', i: 'plane', tri: true, sub: () => [['pOff', 'Kaydırılmış Düzlem'], ['pMid', 'Orta Düzlem'], ['p3', '3 Noktadan Düzlem'], ['pCurve', 'Eğri Üzerinde Noktada Düzlem'], ['pPerp', 'Kenara Dik Noktada Düzlem'], ['pAng', 'Kenardan Açılı Düzlem'], ['pPar', 'Yüzeye Paralel Noktada Düzlem']].map(([i, n]) => ({ id: 'pl.' + i, n, i, soon: true })) },
+  { id: 'con.axis', n: 'Eksen', i: 'axis', tri: true, sub: () => [['axis', 'İki Noktadan Eksen'], ['axis', 'Kenar Boyunca Eksen'], ['cyl', 'Silindir Ekseni'], ['plane', 'İki Düzlemin Kesişimi']].map(([i, n], j) => ({ id: 'ax.' + j, n, i, soon: true })) }] });
+def('transform', { n: 'Dönüştür', i: 'transform', tri: true, fly: () => [['move', 'Taşı/Döndür', 'M'], ['scale', 'Ölçekle', 'S'], ['translate', 'Öteleme', 'N'], ['pattern', 'Desen'], ['rotax', 'Eksen Etrafında Döndür'], ['align', 'Hizala'], ['mirror', 'Ayna']].map(([i, n, k]) => ({ id: 'tr.' + i, n, i, k, soon: true })) });
+def('tools', { n: 'Araçlar', i: 'tools', tri: true, fly: () => [['oface', 'Yüzey Öteleme'], ['fil3', 'Pah/Yuvarlatma', 'F'], ['extrude', 'Yükselt', 'E'], ['shell', 'Kabuk', 'H'], ['loft', 'Geçiş'], ['union', 'Birleştir', 'Ctrl U'], ['subtract', 'Çıkar', 'Ctrl B'], ['intersect', 'Kesiştir', 'Ctrl I'], ['split', 'Gövde Böl'], ['revolve', 'Döndürerek Oluştur', 'V'], ['sweep', 'Süpür', 'W'], ['replace', 'Yüzey Değiştir'], ['oedge', 'Kenar Öteleme', 'O'], ['project', 'İzdüşür', 'P'], ['wrap', 'Sar ve Kabart'], ['vis', 'Görselleştir']].map(([i, n, k]) => ({ id: 'to.' + i, n, i, k, soon: true })) });
+def('section', { n: 'Kesit Görünümü', i: 'section', sub: () => 'Kapalı', dot: true, run: soon('Kesit görünümü (katı model gelince)') });
+def('measure', { n: 'Ölç', i: 'measure', on: () => T && T.id === 'measure', run: () => setTool(T && T.id === 'measure' ? null : 'measure') });
+def('exit', { n: 'Çizimden Çık', i: 'exit', sub: () => ed ? ed.name : '', run: () => exitSketch() });
+const toolCmd = (id, i, k, extra = {}) => def('t.' + id, Object.assign({ n: TOOLS[id].name, i, k, on: () => T && T.id === id, sub: TOOLS[id].vars ? () => VAR(id) : null, tri: !!TOOLS[id].vars, run: () => toolBtn(id), vars: TOOLS[id].vars }, extra));
+toolCmd('line', 'line', 'L'); toolCmd('arc', 'arc', 'A'); toolCmd('spl', 'spl', 'I'); toolCmd('rect', 'rect', 'R');
+toolCmd('circle', 'circle', 'C'); toolCmd('circle3', 'circle3'); toolCmd('ell', 'ell'); toolCmd('ngon', 'ngon'); toolCmd('slot', 'slot'); toolCmd('pt', 'pt');
+toolCmd('fillet', 'fillet'); toolCmd('chamfer', 'chamfer');
+def('more', { n: 'Diğer', i: 'more', tri: true, on: () => T && ['circle', 'circle3', 'ell', 'ngon', 'slot', 'pt', 'fillet', 'chamfer'].includes(T.id), fly: () => ['circle', 'circle3', 'ell', 'ngon', 'slot', 'pt', 'fillet', 'chamfer'].map(id => ({ id: 't.' + id, ...C['t.' + id] })) });
+def('t.trim', { n: 'Kırp', i: 'trim', k: 'T', on: () => T && T.id === 'trim', run: () => toolBtn('trim') });
+def('delete', { n: 'Sil', i: 'del', k: 'Del', dis: () => ed ? !sel.size : !selSk, run: () => ed ? delSel() : delSketch(selSk) });
+def('cons', { n: 'Yardımcı Çizgi', i: 'cons', sub: () => SET.constr ? 'Açık' : 'Kapalı', on: () => SET.constr, run: () => toggleCons() });
+def('snap', { n: 'Yakalama', i: 'magnet', sub: () => SET.snap ? 'Açık' : 'Kapalı', on: () => SET.snap, run: () => { SET.snap = !SET.snap; saveSet(); refreshUI(); } });
+def('grid', { n: 'Izgara adımı', txt: () => `<b style="font-size:14px;line-height:1">${fmt(gridStep(), 1)}</b><small style="font-size:10px;color:#bbb">mm</small>`, sub: () => SET.gridAuto ? 'Otomatik' : fmt(SET.grid, 1) + ' mm', run: e => gridMenu(e) });
+def('axes', { n: 'Izgara ve Eksenler', i: 'axes', sub: () => SET.axes ? 'Açık' : 'Kapalı', on: () => SET.axes, run: () => { SET.axes = !SET.axes; saveSet(); applySet(); refreshUI(); } });
+def('display', { n: 'Görünüm Modları', i: 'display', sub: () => SET.view, run: e => openDD(e.currentTarget, ['Gölgeli', 'Gölgeli ve Kenarlar', 'Tel Kafes', 'Röntgen'].map(v => ({ n: v, chk: SET.view === v, run: () => { SET.view = v; saveSet(); refreshUI(); toast('Görünüm modu katı modellerde uygulanır'); } })), 'left') });
+def('shot', { n: 'Ekran Görüntüsü', i: 'camera', run: () => shot() });
+def('history', { n: 'Geçmiş', i: 'history', k: 'Ctrl Alt H', on: () => !$('#hist').hidden, run: () => togglePane('hist') });
+
+function toolBtn(id) {
+  if (T && T.id === id && TOOLS[id].vars) return openVars(id);
+  setTool(T && T.id === id ? null : id);
+}
+
+/* ---------- raylar ---------- */
+const kbdHtml = k => k ? k.split(' ').map(x => `<kbd>${esc(x)}</kbd>`).join('') : '';
+function btnRow(id, o = C[id], side = 'l') {
+  const on = o.on && o.on(), dis = o.dis && o.dis(), sub = o.sub && o.sub();
+  return `<div class="row"><button class="ib${on ? ' on' : ''}" data-c="${id}" title="${esc(o.n + (sub ? ' · ' + sub : ''))}" aria-label="${esc(o.n)}"${dis ? ' disabled' : ''}>${o.txt ? `<span style="display:flex;flex-direction:column;align-items:center">${o.txt()}</span>` : icon(o.i)}${o.tri ? '<i class="tri"></i>' : ''}</button>`
+    + `<span class="lab${dis ? ' dis' : ''}" data-c="${id}"><b>${esc(o.n)}${o.dot && side === 'l' ? ' <i style="width:8px;height:8px;border-radius:50%;background:var(--ac);display:inline-block"></i>' : ''}${kbdHtml(o.k)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></div>`;
+}
+const grp = ids => `<div class="grp">${ids.map(i => btnRow(i)).join('')}</div>`;
+function buildRails() {
+  const top = grp(['ws.model', 'ws.vis', 'ws.draw']) + grp(['items']) + '<div class="gap"><i></i></div>' + grp(['search']);
+  const mid = ed ? grp(['exit']) + grp(['t.line', 't.arc', 't.spl', 't.rect', 'more']) + grp(['t.trim']) + grp(['delete'])
+    : grp(['sketch', 'insert', 'construct', 'transform', 'tools']);
+  const bot = (ed ? grp(['cons']) : '') + grp(['section', 'measure']);
+  $('#rail').innerHTML = top + mid + '<div style="flex:1;min-height:12px"></div><div class="gap"><i></i></div>' + bot;
+  $('#rrail').innerHTML = `<div class="grp">${['snap', 'grid', 'axes'].map(i => btnRow(i, C[i], 'r')).join('')}</div><div class="grp">${['display', 'shot', 'history'].map(i => btnRow(i, C[i], 'r')).join('')}</div>`;
+}
+function runCmd(id, e) {
+  const o = C[id] || flyItem(id); if (!o) return;
+  if (o.soon) return toast(o.n + ': ' + SOON.toLowerCase());
+  if (o.fly || o.sub && o.subFly) return openFly(id, e.currentTarget);
+  if (o.run) { closeFly(); o.run(e); }
+}
+for (const r of ['#rail', '#rrail']) $(r).addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b || b.disabled) return; e.stopPropagation(); runCmd(b.dataset.c, { currentTarget: b.closest('.row').querySelector('.ib'), target: e.target }); });
+// varyant üçgenine dokunmak ya da uzun basmak seçenekleri açar
+let lpT = null;
+$('#rail').addEventListener('pointerdown', e => { const b = e.target.closest('.ib[data-c]'); if (!b) return; const o = C[b.dataset.c]; if (!o || !o.vars) return; lpT = setTimeout(() => { lpT = 'done'; openVars(b.dataset.c.slice(2)); }, 480); });
+$('#rail').addEventListener('pointerup', e => { if (lpT === 'done') { e.preventDefault(); lpT = 'eat'; } else { clearTimeout(lpT); lpT = null; } });
+$('#rail').addEventListener('click', e => { if (lpT === 'eat') { e.stopImmediatePropagation(); lpT = null; } }, true);
+
+/* ---------- ray yanı açılır menü ---------- */
+let FLY = null; const FLYMAP = new Map();
+const flyItem = id => FLYMAP.get(id);
+function flyCol(list) {
+  return `<div class="col">${list.map(it => { FLYMAP.set(it.id, it); const on = it.on && it.on();
+    return `<div class="row"><button class="ib${on ? ' on' : ''}" data-f="${it.id}" aria-label="${esc(it.n)}">${icon(it.i)}${it.tri ? '<i class="tri"></i>' : ''}</button><span class="lab${it.soon ? ' soon' : ''}" data-f="${it.id}"><b>${esc(it.n)}${kbdHtml(it.k)}</b>${it.soon ? '<small>Sıradaki sürümde</small>' : it.sub && typeof it.sub === 'function' && !it.tri ? `<small>${esc(it.sub())}</small>` : ''}</span></div>`; }).join('')}</div>`;
+}
+function openFly(id, btn, list) {
+  const o = C[id]; list = list || o.fly();
+  const f = $('#fly'), r = btn.getBoundingClientRect(), ar = $('#app').getBoundingClientRect();
+  FLY = { id, list }; f.innerHTML = flyCol(list); f.hidden = false; document.body.classList.add('flyopen');
+  f.style.left = (r.right - ar.left + 6) + 'px';
+  const h = f.offsetHeight, top = Math.max(60, Math.min(r.top - ar.top - 4, ar.height - h - 10)); f.style.top = top + 'px';
+  btn.classList.add('on');
+}
+function closeFly() { if (!FLY) return; FLY = null; $('#fly').hidden = true; document.body.classList.remove('flyopen'); refreshUI(); }
+$('#fly').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return; e.stopPropagation();
+  const it = FLYMAP.get(b.dataset.f), col = b.closest('.col');
+  if (it.sub) { // ikinci sütun (ör. Düzlem → 7 komut)
+    while (col.nextElementSibling) col.nextElementSibling.remove();
+    col.querySelectorAll('.ib').forEach(x => x.classList.toggle('on', x === b.closest('.row').querySelector('.ib')));
+    col.querySelectorAll('.lab').forEach(l => l.style.display = 'none');
+    col.insertAdjacentHTML('afterend', flyCol(it.sub()));
+    const nc = col.nextElementSibling, br = b.closest('.row').getBoundingClientRect(), fr = $('#fly').getBoundingClientRect();
+    nc.style.marginTop = Math.max(0, br.top - fr.top - 4) + 'px';
+    return;
+  }
+  if (it.soon) return toast(it.n + ': ' + SOON.toLowerCase());
+  if (it.pick) { it.pick(); closeFly(); return; }
+  closeFly(); (C[it.id] && C[it.id].run || it.run)();
+});
+function openVars(id) {
+  const btn = $(`#rail .ib[data-c="t.${id}"]`) || $(`#rail .ib[data-c="more"]`); if (!btn) return;
+  openFly('t.' + id, btn, TOOLS[id].vars.map(v => ({ id: 'v.' + id + v, n: v, i: C['t.' + id].i, on: () => VAR(id) === v, pick: () => { SET.vars[id] = v; saveSet(); setTool(id); } })));
+}
+document.addEventListener('pointerdown', e => { if (FLY && !e.target.closest('#fly') && !e.target.closest('#rail')) closeFly(); if (!$('#dd').hidden && !e.target.closest('#dd') && !e.target.closest('[data-dd]')) closeDD(); }, true);
+
+/* ---------- üst menüler ---------- */
+const MENUS = {
+  'Dosya': () => [{ n: 'Yeni proje', run: newProject }, { n: 'Aç…', k: 'Ctrl O', run: () => $('#fOpen').click() }, { n: 'Kaydet', k: 'Ctrl S', run: saveProject }, '-', { h: 'Dışa aktar' }, { n: 'DXF (lazer, CNC)', run: () => exportDXF() }, { n: 'SVG', run: () => exportSVG() }, { n: 'PNG resim', run: () => shot() }],
+  'Düzen': () => [{ n: 'Geri al', k: 'Ctrl Z', dis: HIS.i <= 0, run: undo }, { n: 'İleri al', k: 'Ctrl Y', dis: HIS.i >= HIS.list.length - 1, run: redo }, '-', { n: 'Sil', k: 'Del', dis: C.delete.dis(), run: C.delete.run }, { n: 'Tümünü seç', k: 'Ctrl A', dis: !ed, run: () => { ed.curves.forEach(c => sel.add(c.id)); refreshUI(); dirty(); } }, { n: 'Seçimi kaldır', k: 'Esc', run: clearSel }],
+  'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
+  'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: fit }, '-',
+    { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4 · by Aydın SÖĞÜT', run: () => toast('ascad 4 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+};
+$('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
+$('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
+$('#bMore').dataset.dd = 'all';
+$('#bMore').onclick = e => openDD(e.currentTarget, Object.entries(MENUS).flatMap(([k, f], i) => [...(i ? ['-'] : []), { h: k }, ...f()]), 'right');
+$('#share').dataset.dd = 'share';
+$('#share').onclick = e => openDD(e.currentTarget, [{ h: 'Paylaş / indir' }, { n: 'Proje dosyası (.ascad.json)', run: saveProject }, { n: 'DXF çizim', run: () => exportDXF() }, { n: 'SVG çizim', run: () => exportSVG() }, { n: 'PNG resim', run: () => shot() }], 'center');
+function openDD(btn, items, align) {
+  const d = $('#dd'), r = btn.getBoundingClientRect(), ar = $('#app').getBoundingClientRect();
+  d.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.h ? `<div class="h">${esc(it.h)}</div>` : `<button data-i="${i}"${it.dis ? ' disabled' : ''}><span class="chk">${it.chk ? '✓' : ''}</span>${esc(it.n)}${it.k ? `<span class="k">${esc(it.k)}</span>` : ''}</button>`).join('');
+  d.hidden = false; d.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; closeDD(); items[+b.dataset.i].run(); };
+  const w = d.offsetWidth; let x = align === 'right' ? r.right - w : align === 'center' ? r.left + r.width / 2 - w / 2 : align === 'left' ? r.left - w - 6 : r.left;
+  d.style.left = Math.max(6, Math.min(x - ar.left, ar.width - w - 6)) + 'px'; d.style.top = (align === 'left' ? r.top - ar.top : r.bottom - ar.top + 4) + 'px';
+}
+function closeDD() { $('#dd').hidden = true; }
+function gridMenu(e) { openDD(e.currentTarget, [{ n: 'Otomatik (yakınlaştırmaya göre)', chk: SET.gridAuto, run: () => { SET.gridAuto = true; saveSet(); dirty(); refreshUI(); } }, ...[0.1, 0.5, 1, 2, 5, 10, 25, 50].map(v => ({ n: fmt(v, 1) + ' mm', chk: !SET.gridAuto && SET.grid === v, run: () => { SET.gridAuto = false; SET.grid = v; saveSet(); dirty(); refreshUI(); } }))], 'left'); }
+
+/* ---------- paneller ---------- */
+function togglePane(id) { const p = $('#' + id); p.hidden = !p.hidden; if (!p.hidden) { if (id === 'search') { $('#sq').value = ''; renderSearch(); $('#sq').focus(); } } refreshUI(); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => togglePane(b.dataset.close));
+const curSk = () => ed || DOC.sketches.find(s => s.id === selSk) || null;
+function renderItems() {
+  const b = $('#itemsB'); if ($('#items').hidden) return;
+  const S = DOC.sketches;
+  b.innerHTML = `<div class="sec">Gövdeler</div><div class="empty">Henüz gövde yok · Çizimden yükseltme sıradaki sürümde</div><div class="sec">Çizimler</div>` + (S.length ? S.map(s => `<div class="it${s.id === selSk || s === ed ? ' sel' : ''}" data-s="${s.id}">
+    <button class="s" data-a="eye" aria-label="${s.hidden ? 'Göster' : 'Gizle'}">${s.hidden ? '<svg class="i" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0112 6c5 0 9 6 9 6a15 15 0 01-2.6 3.1M6.5 7.6C4.3 9.2 3 12 3 12s4 6 9 6a8.6 8.6 0 004.3-1.1"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 12s4-6 9-6 9 6 9 6-4 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/></svg>'}</button>
+    <span class="nm" data-a="sel">${esc(s.name)}<small>${s.curves.length} eğri · ${cache(s).R.length} kapalı alan</small></span>
+    <button class="s" data-a="ren" aria-label="Yeniden adlandır"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+    <button class="s" data-a="del" aria-label="Sil">${icon('del')}</button></div>`).join('') : '<div class="empty">Henüz çizim yok · soldan Çizim\'e dokun</div>');
+}
+$('#itemsB').addEventListener('click', e => {
+  const row = e.target.closest('[data-s]'), a = e.target.closest('[data-a]'); if (!row || !a) return;
+  const s = DOC.sketches.find(x => x.id === row.dataset.s);
+  if (a.dataset.a === 'eye') { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); }
+  if (a.dataset.a === 'ren') renameSk(s);
+  if (a.dataset.a === 'del') delSketch(s.id);
+  if (a.dataset.a === 'sel') { if (!ed) { if (selSk === s.id) enterSketch(s); else { selSk = s.id; refreshUI(); dirty(); } } }
+});
+function renderHist() {
+  if ($('#hist').hidden) return;
+  $('#histB').innerHTML = HIS.list.map((h, i) => `<div class="it${i === HIS.i ? ' sel' : ''}" data-h="${i}" style="${i > HIS.i ? 'opacity:.45' : ''}"><span class="nm">${i + 1}. ${esc(h.label)}<small>${new Date(h.t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}</small></span></div>`).reverse().join('');
+}
+$('#histB').addEventListener('click', e => { const r = e.target.closest('[data-h]'); if (r) goHist(+r.dataset.h); });
+function renderSearch() {
+  const q = $('#sq').value.trim().toLocaleLowerCase('tr');
+  const all = []; const seen = new Set();
+  const push = (id, o) => { if (seen.has(o.n) || !o.n) return; seen.add(o.n); all.push({ id, ...o }); };
+  for (const [id, o] of Object.entries(C)) { if (o.fly) o.fly().forEach(it => { if (it.sub) it.sub().forEach(s => push(s.id, s)); else push(it.id, it); }); push(id, o); }
+  const L = all.filter(o => !q || o.n.toLocaleLowerCase('tr').includes(q)).slice(0, 60);
+  $('#searchB').innerHTML = L.map(o => `<div class="it" data-q="${o.id}"><span style="width:38px;display:flex;justify-content:center">${o.i ? icon(o.i) : ''}</span><span class="nm">${esc(o.n)}${o.soon ? '<small>Sıradaki sürümde</small>' : o.id.startsWith('t.') && !ed ? '<small>Çizim içinde çalışır</small>' : ''}</span></div>`).join('') || '<div class="empty">Bulunamadı</div>';
+  $('#searchB').onclick = e => { const r = e.target.closest('[data-q]'); if (!r) return; const o = L.find(x => x.id === r.dataset.q); togglePane('search');
+    if (o.soon) return toast(o.n + ': ' + SOON.toLowerCase()); if (o.id.startsWith('t.') && !ed) newSketch();
+    if (o.fly) { const b = $(`#rail .ib[data-c="${o.id}"]`); return b && openFly(o.id, b); } (C[o.id] || o).run({ currentTarget: $(`[data-c="${o.id}"]`) || $('#rail') }); };
+}
+$('#sq').addEventListener('input', renderSearch);
+$('#sq').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') $('#searchB [data-q]')?.click(); if (e.key === 'Escape') togglePane('search'); });
+
+/* ---------- çizim yaşam döngüsü ---------- */
+function newSketch() {
+  if (ed) exitSketch();
+  const n = DOC.sketches.reduce((m, s) => Math.max(m, +(s.name.match(/^Çizim (\d+)$/) || [0, 0])[1]), 0) + 1;
+  const sk = { id: nid(), name: 'Çizim ' + n, plane: JSON.parse(JSON.stringify(GROUND)), curves: [], groups: {} };
+  DOC.sketches.push(sk); enterSketch(sk);
+}
+function enterSketch(sk) {
+  if (!sk) return; ed = sk; selSk = null; selRegion = null; sel.clear(); T = null; UI.mode = 'sketch'; closeFly();
+  if (Math.abs(cam.el) < Math.PI / 4) camTo({ az: -Math.PI / 2, el: Math.PI / 2 });
+  setTool('line'); refreshUI(); dirty();
+}
+function exitSketch(silent) {
+  const sk = ed; T = null; ed = null; sel.clear(); selRegion = null; UI.mode = 'home';
+  if (sk && !sk.curves.length) { DOC.sketches = DOC.sketches.filter(s => s !== sk); if (!silent) afterChange(); }
+  else if (sk) selSk = sk.id;
+  $('#meas').hidden = true; renderVals(); refreshUI(); dirty();
+}
+function delSketch(id) { if (!id) return; const s = DOC.sketches.find(x => x.id === id); if (!s) return; if (ed === s) { ed = null; UI.mode = 'home'; T = null; } DOC.sketches = DOC.sketches.filter(x => x !== s); selSk = null; selRegion = null; commit(s.name + ' silindi'); }
+function delSel() { if (!ed || !sel.size) return; removeCurves(ed, new Set(sel)); sel.clear(); commit('Sil'); }
+function toggleCons() {
+  if (ed && sel.size) { const on = ![...sel].every(id => byId(ed, id)?.cons); sel.forEach(id => { const c = byId(ed, id); if (c) c.cons = on; }); commit(on ? 'Yardımcı çizgi yap' : 'Normal çizgi yap'); return; }
+  SET.constr = !SET.constr; saveSet(); refreshUI(); toast(SET.constr ? 'Yeni çizgiler yardımcı çizgi olacak (kesikli, alan oluşturmaz)' : 'Yardımcı çizgi kapalı');
+}
+function clearSel() { if (T && cancelStep()) return; if (T) return setTool(null); sel.clear(); selRegion = null; selSk = null; refreshUI(); dirty(); }
+function renameSk(s) { const n = prompt('Çizimin adı', s.name); if (n && n.trim()) { s.name = n.trim().slice(0, 60); commit('Yeniden adlandır'); } }
+$('#proj').onclick = () => { const n = prompt('Projenin adı', DOC.name); if (n && n.trim()) { DOC.name = n.trim().slice(0, 80); commit('Proje adı'); } };
+$('#bUndo').onclick = undo; $('#bRedo').onclick = redo;
+$('#bBack').onclick = () => { if (ed) exitSketch(); else toast('Projeler listesi sıradaki sürümde · şimdilik Dosya menüsünü kullan'); };
+function fit() {
+  const pts = []; for (const sk of DOC.sketches) if (!sk.hidden || sk === ed) for (const c of sk.curves) sample(c).forEach(o => pts.push(toW(sk, o.p)));
+  if (!pts.length) return camTo({ t: new THREE.Vector3(), d: 260 });
+  const b = new THREE.Box3().setFromPoints(pts), c = b.getCenter(new THREE.Vector3()), r = Math.max(b.getSize(new THREE.Vector3()).length() / 2, 5);
+  camTo({ t: c, d: r / Math.tan(camera.fov * Math.PI / 360) * 1.25 * Math.max(1, 1 / camera.aspect) });
+}
+const UI = { mode: 'home' };
+function applySet() { gridMat.uniforms.axes.value = SET.axes ? 1 : 0; grid.visible = SET.axes; document.body.classList.toggle('hidelab', !SET.labels); dirty(); }
+function refreshUI() { if (!FLY) buildRails(); renderVals(); renderItems(); renderHist(); }
+
+/* ---------- dosya ---------- */
+function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+const safeName = () => (DOC.name || 'ascad').replace(/[\\/:*?"<>|]+/g, '_');
+function saveProject() { download(safeName() + '.ascad.json', new Blob([JSON.stringify({ ascad: 4, ...DOC })], { type: 'application/json' })); }
+function validDoc(o) { return o && Array.isArray(o.sketches) && o.sketches.every(s => s && Array.isArray(s.curves) && s.plane && Array.isArray(s.plane.u)); }
+function loadDoc(o, label) {
+  if (!validDoc(o)) { toast('Bu dosya ascad projesi değil'); return false; }
+  DOC = { name: String(o.name || 'Adsız Proje').slice(0, 80), sketches: o.sketches.map(s => ({ groups: {}, ...s })) };
+  if (ed) exitSketch(true); selSk = null; HIS.list = []; HIS.i = -1; commit(label); fit(); return true;
+}
+$('#fOpen').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { loadDoc(JSON.parse(await f.text()), 'Açıldı: ' + f.name); } catch (er) { toast('Dosya okunamadı: ' + er.message); } };
+function newProject() { if (DOC.sketches.length && !confirm('Yeni proje açılsın mı? Kaydedilmemiş çizimler silinir (önce Dosya → Kaydet).')) return; loadDoc({ name: 'Adsız Proje', sketches: [] }, 'Yeni proje'); }
+function visCurves() { const o = []; for (const sk of DOC.sketches) if (!sk.hidden) for (const c of sk.curves) if (!c.cons) o.push([sk, c]); return o; }
+const W3 = (sk, p) => { const w = toW(sk, p); return [w.x, w.y]; }; // shortcut: dışa aktarma XY'ye izdüşer; yan düzlemler gelince düzlem başına sayfa
+function exportDXF() {
+  const L = visCurves(); if (!L.length) return toast('Dışa aktarılacak çizim yok');
+  const o = ['0', 'SECTION', '2', 'ENTITIES'], n = v => (+v).toFixed(6), ent = (t, ...kv) => o.push('0', t, '8', '0', ...kv.map(String));
+  for (const [sk, c] of L) {
+    const ground = sk.plane.u[0] === 1 && sk.plane.v[1] === 1;
+    if (ground && c.t === 'line') ent('LINE', '10', n(c.a[0]), '20', n(c.a[1]), '30', '0', '11', n(c.b[0]), '21', n(c.b[1]), '31', '0');
+    else if (ground && c.t === 'arc' && c.full) ent('CIRCLE', '10', n(c.c[0]), '20', n(c.c[1]), '30', '0', '40', n(c.r));
+    else if (ground && c.t === 'arc') ent('ARC', '10', n(c.c[0]), '20', n(c.c[1]), '30', '0', '40', n(c.r), '50', n(c.a0 / D2R), '51', n(c.a1 / D2R));
+    else if (c.t === 'pt') { const p = W3(sk, c.p); ent('POINT', '10', n(p[0]), '20', n(p[1]), '30', '0'); }
+    else { ent('POLYLINE', '66', '1', '70', closedCurve(c) ? '1' : '0'); const S = sample(c); (closedCurve(c) ? S.slice(0, -1) : S).forEach(s => { const p = W3(sk, s.p); ent('VERTEX', '10', n(p[0]), '20', n(p[1]), '30', '0'); }); o.push('0', 'SEQEND'); }
+  }
+  o.push('0', 'ENDSEC', '0', 'EOF'); download(safeName() + '.dxf', new Blob([o.join('\n') + '\n'], { type: 'application/dxf' })); toast('DXF indirildi (birim: mm)');
+}
+function exportSVG() {
+  const L = visCurves(); if (!L.length) return toast('Dışa aktarılacak çizim yok');
+  const paths = L.map(([sk, c]) => { const S = sample(c).map(s => W3(sk, s.p)); return c.t === 'pt' ? `<circle cx="${S[0][0]}" cy="${-S[0][1]}" r="0.5"/>` : `<path d="M${S.map(p => p[0].toFixed(4) + ' ' + (-p[1]).toFixed(4)).join('L')}${closedCurve(c) ? 'Z' : ''}"/>`; });
+  const all = L.flatMap(([sk, c]) => sample(c).map(s => W3(sk, s.p))), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), y0 = Math.min(...all.map(p => -p[1])), y1 = Math.max(...all.map(p => -p[1])), m = 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${x1 - x0 + 2 * m}mm" height="${y1 - y0 + 2 * m}mm" viewBox="${x0 - m} ${y0 - m} ${x1 - x0 + 2 * m} ${y1 - y0 + 2 * m}"><g fill="none" stroke="#000" stroke-width="0.25">${paths.join('')}</g></svg>`;
+  download(safeName() + '.svg', new Blob([svg], { type: 'image/svg+xml' }));
+}
+function shot() {
+  camUpdate(); renderer.render(scene, camera);
+  const c = document.createElement('canvas'); c.width = ov.width; c.height = ov.height; const x = c.getContext('2d');
+  x.drawImage(gl, 0, 0, c.width, c.height); x.drawImage(ov, 0, 0);
+  c.toBlob(b => { download(safeName() + '.png', b); toast('Ekran görüntüsü indirildi'); });
+}
+function helpSketch() { toast('Çizim\'e dokun → aracı seç → noktalara dokun. Ölçüyü alttaki kutuya yaz, ✓ ile uygula. Çizgiye dokununca ölçüsü çıkar; uçları sürükleyebilirsin.', 7000); }
+function helpKeys() { toast('L çizgi · A yay · I eğri · R dikdörtgen · C daire · T kırp · Del sil · Esc vazgeç · F sığdır · Ctrl+Z geri al', 7000); }
+
+/* ---------- klavye ---------- */
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input')) return;
+  const k = e.key.toLowerCase(), c = e.ctrlKey || e.metaKey;
+  if (c && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (c && k === 'y') { e.preventDefault(); redo(); return; }
+  if (c && k === 'f') { e.preventDefault(); togglePane('search'); return; }
+  if (c && k === 's' && e.altKey) { e.preventDefault(); togglePane('items'); return; }
+  if (c && k === 'h' && e.altKey) { e.preventDefault(); togglePane('hist'); return; }
+  if (c && k === 's') { e.preventDefault(); saveProject(); return; }
+  if (c && k === 'o') { e.preventDefault(); $('#fOpen').click(); return; }
+  if (c && k === 'a' && ed) { e.preventDefault(); ed.curves.forEach(x => sel.add(x.id)); refreshUI(); dirty(); return; }
+  if (c || e.altKey) return;
+  if (k === 'escape') { closeFly(); closeDD(); clearSel(); return; }
+  if (k === 'enter') { valsOk(); return; }
+  if (k === 'delete' || k === 'backspace') { C.delete.run(); return; }
+  if (k === 'f') return fit();
+  const map = { l: 'line', a: 'arc', i: 'spl', r: 'rect', c: 'circle', t: 'trim' };
+  if (map[k]) { if (!ed) newSketch(); setTool(map[k]); }
+});
+addEventListener('resize', resize);
+
+/* ---------- başlat ---------- */
+try { const o = JSON.parse(localStorage.getItem('ascad4.doc') || 'null'); if (validDoc(o)) DOC = { name: o.name || 'Adsız Proje', sketches: o.sketches }; } catch (e) { console.warn('kayıt okunamadı', e); }
+document.body.classList.toggle('nokbd', !matchMedia('(pointer:fine)').matches);
+HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
+applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
+$('#load').hidden = true;
+window.__cad = { get DOC() { return DOC; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+
+</script>
+</body>
+</html>
