@@ -1144,7 +1144,7 @@ const endPtr = e => {
   G = null; if (e.type === 'pointercancel') { abortGesture(g); return; }
   if (g.kind === 'tool') toolUp(x, y, g);
   else if (g.kind === 'edit') editUp(x, y, g);
-  else if (g.kind === 'act') { if (g.moved && ACT && ACT.dir) actOk(); }
+  else if (g.kind === 'act') { if (g.moved && ACT && ACT.dir) actOk(true); }
   else if (g.kind === 'tap' && !g.moved) homeTap(x, y);
   dirty();
 };
@@ -1310,7 +1310,7 @@ function wireAct() {
     el.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { el.blur(); actOk(); } };
   });
   document.querySelectorAll('#vals [data-m]').forEach(b => b.onclick = () => { ACT.mode = b.dataset.m; pvT = 0; livePrev(); renderVals(); });
-  const ok = $('#aOk'), x = $('#aX'); if (ok) ok.onclick = actOk; if (x) x.onclick = actCancel;
+  const ok = $('#aOk'), x = $('#aX'); if (ok) ok.onclick = () => actOk(); if (x) x.onclick = actCancel;
   document.querySelectorAll('#vals [data-bc]').forEach(b => b.onclick = () => bodyCmd(b.dataset.bc));
 }
 function bodyCtx() {
@@ -1451,7 +1451,8 @@ const SH = new Map(); // gövde id → {brep, shape, g, mi}
 function shapeOf(b) { let c = SH.get(b.id); if (!c || c.brep !== b.brep) { dropVis(b.id); c = { brep: b.brep, shape: RC.deserializeShape(b.brep) }; SH.set(b.id, c); } return c.shape; }
 function dropVis(id) { const c = SH.get(id); if (c && c.g) { scene.remove(c.g); c.g.traverse(o => o.geometry && o.geometry.dispose()); } SH.delete(id); }
 function meshInfo(shape) {
-  const m = shape.mesh({ tolerance: .05, angularTolerance: .2 });
+  let sz = 50; try { const b = shape.boundingBox; sz = Math.max(1, b.width, b.height, b.depth); } catch (e) {}
+  const m = shape.mesh({ tolerance: Math.max(.005, sz * 4e-4), angularTolerance: .12 }); // yumuşak eğriler, büyük parçada ağır değil
   const pos = new Float32Array(m.vertices), nor = new Float32Array(m.normals || []), idx = new Uint32Array(m.triangles);
   const hm = new Map(); try { shape.faces.forEach((f, i) => hm.set(f.hashCode, i)); } catch (e) {}
   const groups = (m.faceGroups || []).map((g, k) => ({ start: g.start, count: g.count, f: hm.get(g.faceId) ?? k }));
@@ -1697,27 +1698,43 @@ function startCmd(k) {
   if (ACT) { ACT.val = 0; if (ACT.L) for (const [kk] of ACT.F) if (ACT.L[kk] == null) ACT.L[kk] = 0; livePrev(); }
   renderVals(); dirty();
 }
-// canlı önizleme: çekerken her 120 ms'de bir hesaplanır
+// sonuç geçerli mi (OpenCascade denetimi): bozuk köşe, kendini kesen yüzey vb. kabul edilmez
+function okShape(sh) {
+  try { const OC = RC.getOC(), a = new OC.BRepCheck_Analyzer(sh.wrapped, true), ok = a.IsValid(); a.delete(); return ok && sh.faces.length > 0; } catch (e) { return false; }
+}
+const errText = e => e && e.message && !/^\[object/.test(String(e.message)) ? String(e.message).slice(0, 80) : 'geometri bu ölçüyü kaldırmıyor';
+function runCalc(v) { const r = ACT.calc(v); for (const sh of r.shapes || [r.shape]) if (!okShape(sh)) throw new Error('sonuç bozuk çıktı'); return r; }
+// canlı önizleme: çekerken her 120 ms'de bir hesaplanır; olmayan ölçüde son çalışan ölçü gösterilir
 let pvT = 0, pvPend = false;
 function livePrev() {
   if (!ACT) return; const now = performance.now();
   if (now - pvT < 120) { if (!pvPend) { pvPend = true; setTimeout(() => { pvPend = false; livePrev(); }, 130); } return; }
   pvT = now;
   try {
-    if (ACT.dir && !ACT.val) { clearPrev(); return; }
-    const r = ACT.calc(ACT.val); ACT.last = r; ACT.err = null;
+    if (ACT.dir && !ACT.val) { clearPrev(); ACT.good = 0; ACT.bad = false; return; }
+    const r = runCalc(ACT.val); ACT.last = r; ACT.bad = false; ACT.good = ACT.val;
     if (r.shapes) { clearPrev(false); const g = new THREE.Group(); r.shapes.forEach(s => g.add(buildVis(meshInfo(s), prevMat))); scene.add(g); PREV.g = g; PREV.hide = r.hide || null; syncBodies(); }
     else showPrev(r.shape, r.hide);
-  } catch (e) { ACT.err = e; clearPrev(); }
+  } catch (e) { ACT.bad = true; ACT.err = e; if (!ACT.good) clearPrev(); }
   renderVals(); dirty();
 }
-function actOk() {
+// olmayan ölçüde: son çalışan ile istenen arasında en büyük çalışan ölçüyü ara
+function bestVal() {
+  let lo = ACT.good || 0, hi = ACT.val, found = !!lo;
+  for (let k = 0; k < 8; k++) { const m = (lo + hi) / 2; if (Math.abs(m) < 1e-3) break; try { runCalc(m); lo = m; found = true; } catch (e) { hi = m; } }
+  if (!found) return null; const r = Math.trunc(lo * 10) / 10; try { if (r) { runCalc(r); return r; } } catch (e) {} return lo;
+}
+function actOk(drag) {
   if (!ACT) return;
-  try {
-    if (ACT.dir && !ACT.val) return toast('Önce oku sürükle ya da ölçüyü yaz');
-    const r = ACT.calc(ACT.val); ACT.apply(r); const nm = ACT.name; ACT = null; clearPrev(false);
-    BSEL = []; selRegion = null; selSk = null; commit(nm);
-  } catch (e) { console.warn(e); toast('Bu işlem yapılamadı: ' + String(e.message || e).slice(0, 80), 4000); }
+  if (ACT.dir && !ACT.val) return toast('Önce oku sürükle ya da ölçüyü yaz');
+  let r; try { r = runCalc(ACT.val); }
+  catch (e) {
+    // çekerken: ekranda görülen son çalışan ölçü uygulanır; yazılan değerde: en büyük olabilen söylenir
+    if (drag && ACT.good) { try { r = runCalc(ACT.good); ACT.val = ACT.good; toast('Daha fazlası olmuyor; ' + fmt(Math.abs(ACT.good), 1) + ' mm uygulandı', 3500); } catch (e2) { r = null; } }
+    if (!r) { const b = ACT.dir ? bestVal() : null; toast(b ? 'Bu ölçü olmuyor · en fazla ' + fmt(Math.abs(b), 1) + ' mm olabilir' : 'Bu işlem yapılamadı: ' + errText(e), 4500); ACT.bad = true; renderVals(); dirty(); return; }
+  }
+  try { ACT.apply(r); const nm = ACT.name; ACT = null; clearPrev(false); BSEL = []; selRegion = null; selSk = null; commit(nm); }
+  catch (e) { console.warn(e); toast('Bu işlem yapılamadı: ' + errText(e), 4000); }
 }
 function actCancel() { ACT = null; clearPrev(); BSEL = []; selRegion = null; renderVals(); refreshUI(); dirty(); }
 
@@ -1735,8 +1752,8 @@ function arrowHead(x, y, dx, dy, sz) {
   ctx.fillStyle = '#3b7cff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([]); ctx.stroke(); ctx.fill();
 }
 function actLabel(v) {
-  if (ACT.k === 'fillet') { const m = ACT.mode || (v < 0 ? 'Pah' : 'Yuvarlat'); return (m === 'Pah' ? 'Pah ' : 'R') + fmt(Math.abs(v), 1) + 'mm'; }
-  return fmt(v, 1) + 'mm';
+  const t = ACT.k === 'fillet' ? ((ACT.mode || (v < 0 ? 'Pah' : 'Yuvarlat')) === 'Pah' ? 'Pah ' : 'R') + fmt(Math.abs(v), 1) + 'mm' : fmt(v, 1) + 'mm';
+  return ACT.bad && v ? t + ' · olmuyor' : t;
 }
 function drawAct() {
   if (!ACT) return;
@@ -1922,7 +1939,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: fit }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2.1 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2.2 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
