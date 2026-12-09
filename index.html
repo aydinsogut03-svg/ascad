@@ -1462,13 +1462,22 @@ function meshInfo(shape) {
     const n = line ? 1 : 32, pts = []; for (let k = 0; k <= n; k++) { const v = e.pointAt(k / n); pts.push(new THREE.Vector3(v.x, v.y, v.z)); }
     eds.push({ i, pts, mid: (() => { const v = e.pointAt(.5); return new THREE.Vector3(v.x, v.y, v.z); })() });
   } catch (_) {} });
+  // her kenarın komşu yüzeyleri; tek yüzeye ait kenar silindir "dikiş" çizgisidir: çizilmez, seçilmez
+  const v = j => new THREE.Vector3(pos[idx[j] * 3], pos[idx[j] * 3 + 1], pos[idx[j] * 3 + 2]), T = new THREE.Triangle(), q = new THREE.Vector3();
+  for (const g of groups) { g.box = new THREE.Box3(); for (let t = g.start; t < g.start + g.count; t++) g.box.expandByPoint(v(t)); }
+  for (const e of eds) {
+    const m = e.mid, tol = 1e-3 + m.length() * 1e-6; e.adj = []; e.ns = [];
+    for (const g of groups) { if (g.box.distanceToPoint(m) > tol) continue;
+      for (let t = g.start; t < g.start + g.count; t += 3) { T.set(v(t), v(t + 1), v(t + 2)); T.closestPointToPoint(m, q); if (q.distanceTo(m) < tol) { e.adj.push(g.f); e.ns.push(T.getNormal(new THREE.Vector3())); break; } } }
+    e.seam = e.adj.length === 1;
+  }
   return { pos, nor, idx, groups, eds };
 }
 function buildVis(mi, mat) {
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(mi.pos, 3));
   if (mi.nor.length === mi.pos.length) geo.setAttribute('normal', new THREE.BufferAttribute(mi.nor, 3)); else geo.computeVertexNormals();
   geo.setIndex(new THREE.BufferAttribute(mi.idx, 1)); geo.computeBoundingBox(); geo.computeBoundingSphere();
-  const seg = []; for (const e of mi.eds) for (let k = 1; k < e.pts.length; k++) seg.push(...e.pts[k - 1].toArray(), ...e.pts[k].toArray());
+  const seg = []; for (const e of mi.eds) if (!e.seam) for (let k = 1; k < e.pts.length; k++) seg.push(...e.pts[k - 1].toArray(), ...e.pts[k].toArray());
   const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(seg, 3));
   const g = new THREE.Group(), mesh = new THREE.Mesh(geo, mat); g.add(mesh, new THREE.LineSegments(lg, edgeMat)); g.userData.mesh = mesh; return g;
 }
@@ -1506,17 +1515,25 @@ function clearPrev(sync = true) { if (PREV.g) { scene.remove(PREV.g); PREV.g.tra
 let BSEL = []; // {k:'face'|'edge'|'body', b: gövde id, i: yüzey/kenar sırası, p: dokunulan nokta, n: normal}
 const bodyById = id => (DOC.bodies || []).find(b => b.id === id);
 function pickBody(x, y) {
-  const R = SNAPR(); let best = null, bd = R * .8;
-  for (const b of DOC.bodies || []) { const c = SH.get(b.id); if (!c || !c.g || !c.g.visible) continue;
-    for (const e of c.mi.eds) for (let k = 1; k < e.pts.length; k++) { const a = scr(e.pts[k - 1]), q = scr(e.pts[k]); if (!a[2] || !q[2]) continue;
-      const d = segDist([x, y], a, q); if (d < bd) { bd = d; best = { k: 'edge', b: b.id, i: e.i }; } } }
-  const r = rayAt(x, y), rc = new THREE.Raycaster(r.origin, r.direction); let face = null;
-  const meshes = (DOC.bodies || []).map(b => SH.get(b.id)).filter(c => c && c.g && c.g.visible && c.g.userData.mesh.visible).map(c => c.g.userData.mesh);
+  const R = SNAPR(), r = rayAt(x, y), rc = new THREE.Raycaster();
+  const vis = (DOC.bodies || []).map(b => [b, SH.get(b.id)]).filter(([, c]) => c && c.g && c.g.visible);
+  const meshes = vis.filter(([, c]) => c.g.userData.mesh.visible).map(([, c]) => c.g.userData.mesh);
+  // kenar adayları: ekranda yakın olanlar, sonra arkada kalanlar elenir (önündeki yüzey kapatıyorsa)
+  const cand = [];
+  for (const [b, c] of vis) for (const e of c.mi.eds) { if (e.seam) continue;
+    for (let k = 1; k < e.pts.length; k++) { const A = e.pts[k - 1], B = e.pts[k], a = scr(A), q = scr(B); if (!a[2] || !q[2]) continue;
+      const d = segDist([x, y], a, q); if (d < R * .8) { const L = (q[0] - a[0]) ** 2 + (q[1] - a[1]) ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((x - a[0]) * (q[0] - a[0]) + (y - a[1]) * (q[1] - a[1])) / L)); cand.push({ d, b: b.id, i: e.i, Q: A.clone().lerp(B, t) }); } } }
+  cand.sort((p, q) => p.d - q.d);
+  let best = null;
+  for (const c of cand) {
+    const o = camera.position, dir = c.Q.clone().sub(o), L = dir.length(); rc.set(o, dir.normalize());
+    const h = rc.intersectObjects(meshes, false)[0];
+    if (!h || h.distance > L - (L * 2e-3 + .05)) { best = { k: 'edge', b: c.b, i: c.i }; break; }
+  }
+  rc.set(r.origin, r.direction); let face = null;
   const hit = rc.intersectObjects(meshes, false)[0];
   if (hit) { const b = [...SH.entries()].find(([, c]) => c.g && c.g.userData.mesh === hit.object); const mi = SH.get(b[0]).mi, ti = hit.faceIndex * 3, g = mi.groups.find(q => ti >= q.start && ti < q.start + q.count);
     face = { k: 'face', b: b[0], i: g ? g.f : 0, p: hit.point.clone(), n: hit.face.normal.clone().transformDirection(hit.object.matrixWorld), dist: hit.distance }; }
-  // kenar, yüzeyin önündeyse kenar kazanır
-  if (best && face) { const c = SH.get(best.b), e = c.mi.eds.find(q => q.i === best.i); if (e && camera.position.distanceTo(e.mid) > face.dist * 1.02 && best.b !== face.b) best = null; }
   return best || face;
 }
 function segDist(p, a, b) { const ab = [b[0] - a[0], b[1] - a[1]], L = ab[0] ** 2 + ab[1] ** 2 || 1e-9, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / L)); return Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t); }
@@ -1625,9 +1642,7 @@ function setupAct() {
 }
 // kenarın iki komşu yüzeyinin normallerinden içeri doğru (açıortay) yön: ok kenara dik durur
 function bevelDir(mi, e, ctr) {
-  const P = mi.pos, I = mi.idx, m = e.mid, tol = 1e-3 + m.length() * 1e-6, ns = [];
-  const v = j => new THREE.Vector3(P[I[j] * 3], P[I[j] * 3 + 1], P[I[j] * 3 + 2]), T = new THREE.Triangle(), q = new THREE.Vector3();
-  for (const g of mi.groups) { for (let t = g.start; t < g.start + g.count; t += 3) { T.set(v(t), v(t + 1), v(t + 2)); T.closestPointToPoint(m, q); if (q.distanceTo(m) < tol) { ns.push(T.getNormal(new THREE.Vector3())); break; } } if (ns.length === 2) break; }
+  const m = e.mid, ns = e.ns || [];
   const tg = e.pts[e.pts.length - 1].clone().sub(e.pts[0]).normalize();
   let d = ns.length === 2 ? ns[0].clone().add(ns[1]).negate() : ctr.clone().sub(m);
   d.addScaledVector(tg, -d.dot(tg)); if (d.lengthSq() < 1e-12) d = ctr.clone().sub(m);
@@ -1907,7 +1922,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6 }) }, { n: 'Sığdır', k: 'F', run: fit }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 4.2.1 · by Aydın SÖĞÜT', run: () => toast('ascad 4.2.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
