@@ -1690,7 +1690,7 @@ function setupAct() {
         const s = regionSolid(sk, R, v), ov = overlapIds(shapeBox(s)), mode = this.mode || (ov.length ? (v < 0 ? 'Çıkar' : 'Birleştir') : 'Yeni');
         this.autoMode = mode; const t = ov[0] && bodyById(ov[0]);
         if (mode === 'Yeni' || !t) return { shape: s };
-        const r = mode === 'Çıkar' ? shapeOf(t).cut(s) : shapeOf(t).fuse(s); return { shape: r, target: t.id, hide: [t.id] };
+        const r = safeBool(mode === 'Çıkar' ? 'subtract' : 'union', shapeOf(t), s); return { shape: r, target: t.id, hide: [t.id] };
       },
       apply(r) { if (r.target) setBody(r.target, r.shape); else newBody(r.shape); sk.hidden = true; } };
     return;
@@ -1842,6 +1842,17 @@ function chainPrep(b0, fi, info) {
 }
 // yuvarlatma yüzeyi (iki düz yüzeye teğet yarım silindir): Shapr gibi yarıçapı değişir, köşe yeniden kurulur.
 // Eski yöntem yüzeyi silindir dilimi gibi içeri itiyor, parçayı yarıyordu.
+// birleştir/çıkar/kesiştir: önce normal yol; sonuç bozuksa sadeleştirmesiz, sonra küçük toleranslı (bulanık) dene.
+// İç içe geçmiş ince parçalarda (harf kabartması gibi) yüz birleştirme adımı geçersiz gövde üretebiliyordu.
+function safeBool(k, a, b) {
+  const plain = k === 'union' ? () => a.fuse(b) : k === 'subtract' ? () => a.cut(b) : () => a.intersect(b);
+  let r = null; try { r = plain(); if (okShape(r)) return r; } catch (_) {}
+  const OC = RC.getOC(), Cls = k === 'union' ? OC.BRepAlgoAPI_Fuse : k === 'subtract' ? OC.BRepAlgoAPI_Cut : OC.BRepAlgoAPI_Common;
+  for (const [fz, simp] of [[0, false], [1e-4, false], [1e-3, true], [1e-3, false]]) {
+    const bl = new Cls(a.wrapped, b.wrapped); try { if (fz) bl.SetFuzzyValue(fz); bl.Build(); if (simp) bl.SimplifyResult(true, true, 1e-3); const t = RC.cast(bl.Shape()); if (okShape(t)) return t; } catch (_) {} finally { bl.delete(); }
+  }
+  return r || plain();
+}
 function filletFaceAct(b0, fi, cy, hole, t0, t1, base0, radial) {
   const sh = shapeOf(bodyById(b0)), mi = SH.get(b0).mi, F = sh.faces, nb = [];
   for (const e of mi.eds) { if (!e.adj.includes(fi) || e.adj.length !== 2 || e.pts.length !== 2) continue;
@@ -1983,7 +1994,7 @@ function startCmd(k) {
       apply(r) { r.shapes.forEach((s, n) => newBody(s, bodyById(ids[0]).name + ' ' + (n + 2))); } };
   }
   if (['union', 'subtract', 'intersect'].includes(k)) { if (!need(2)) return; const [t, ...tools] = ids, nm = { union: 'Birleştir', subtract: 'Çıkar', intersect: 'Kesiştir' }[k];
-    ACT = { k, name: nm, F: [], L: {}, calc() { let s = shapeOf(bodyById(t)); for (const i of tools) s = k === 'union' ? s.fuse(shapeOf(bodyById(i))) : k === 'subtract' ? s.cut(shapeOf(bodyById(i))) : s.intersect(shapeOf(bodyById(i))); return { shape: s, hide: ids }; },
+    ACT = { k, name: nm, F: [], L: {}, calc() { let s = shapeOf(bodyById(t)); for (const i of tools) s = safeBool(k, s, shapeOf(bodyById(i))); return { shape: s, hide: ids }; },
       apply(r) { setBody(t, r.shape); DOC.bodies = DOC.bodies.filter(b => !tools.includes(b.id)); } };
   }
   if (k === 'shell') { const f = BSEL.filter(s => s.k === 'face'); if (!f.length || new Set(f.map(s => s.b)).size > 1) return toast('Önce açılacak yüzeye dokun (aynı gövdeden bir ya da birkaç yüzey)'); const b = f[0].b;
@@ -2679,7 +2690,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6, ortho: 0 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.1 · by Aydın SÖĞÜT', run: () => toast('ascad 6.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.2 · by Aydın SÖĞÜT', run: () => toast('ascad 6.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
