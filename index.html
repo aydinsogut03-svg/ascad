@@ -1684,6 +1684,7 @@ function setupAct() {
   if (!BSEL.length) return;
   const b0 = BSEL[0].b, same = BSEL.every(s => s.b === b0 && s.k === BSEL[0].k);
   if (!same) return;
+  if ((BSEL[0].k === 'face' || BSEL[0].k === 'edge') && nSolids(b0) > 1) { toast('Bu gövde ' + nSolids(b0) + ' ayrı katıdan oluşuyor (iç içe) · önce soldan "Katılara Ayır", sonra gerekirse Birleştir', 4500); return; }
   if (BSEL[0].k === 'face' && BSEL.length === 1) {
     const fi = faceInfo(b0, BSEL[0].i); if (!fi.planar) return setupCyl(b0, BSEL[0].i);
     const fIdx = BSEL[0].i;
@@ -2102,7 +2103,19 @@ function actDrag(h, x0, y0, x, y) {
 async function visShapes() { await needEngine(); return (DOC.bodies || []).filter(b => !b.hidden).map(shapeOf); }
 async function exportSTL() { const S = await visShapes(); if (!S.length) return toast('Dışa aktarılacak gövde yok'); const c = S.length === 1 ? S[0] : RC.makeCompound(S); download(safeName() + '.stl', c.blobSTL({ tolerance: .01, angularTolerance: .1, binary: true })); }
 async function exportSTEP() { const S = await visShapes(); if (!S.length) return toast('Dışa aktarılacak gövde yok'); const c = S.length === 1 ? S[0] : RC.makeCompound(S); download(safeName() + '.step', c.blobSTEP()); }
-async function importSTEPFile(f) { await needEngine(); try { const s = await RC.importSTEP(f); newBody(s, f.name.replace(/\.(step|stp)$/i, '')); commit('İçe aktar: ' + f.name); fit(); } catch (e) { toast('STEP dosyası okunamadı: ' + (e.message || e)); } }
+function explodeBody(id) { const b = bodyById(id), sols = shapeOf(b).solids; if (sols.length < 2) return toast('Bu gövde zaten tek katı');
+  b.brep = sols[0].serialize(); sols.slice(1).forEach((x, i) => { newBody(x, b.name + ' ' + (i + 2)); const nb = DOC.bodies[DOC.bodies.length - 1]; if (b.col) nb.col = b.col; if (b.fin) nb.fin = b.fin; });
+  b.name += ' 1'; BSEL = []; commit('Katılara ayır'); }
+const nSolids = id => { const c = SH.get(id); if (!c || !c.shape) return 1; if (c.ns == null) { try { c.ns = c.shape.solids.length; } catch (_) { c.ns = 1; } } return c.ns; };
+// STEP'teki katı adları (MANIFOLD_SOLID_BREP('Kanca',...)), gösterim listesindeki sırayla
+async function stepNames(f) { try { const t = await f.text(), ent = new Map(); for (const m of t.matchAll(/^#(\d+)\s*=\s*([A-Z_]+)\s*\(\s*'([^']*)'/gm)) ent.set(m[1], [m[2], m[3]]);
+  const out = []; for (const m of t.matchAll(/(?:ADVANCED_BREP_SHAPE_REPRESENTATION|MANIFOLD_SURFACE_SHAPE_REPRESENTATION|SHAPE_REPRESENTATION)\s*\(\s*'[^']*'\s*,\s*\(([^)]*)\)/g)) for (const r of m[1].matchAll(/#(\d+)/g)) { const e = ent.get(r[1]); if (e && /SOLID_BREP/.test(e[0])) out.push(e[1]); }
+  return out; } catch (_) { return []; } }
+// Shapr gibi: dosyadaki her katı ayrı gövde olur (iç içe geçmiş katılar tek gövdede kalınca katılama, pah vb. bozuluyordu)
+async function importSTEPFile(f) { await needEngine(); try { const s = await RC.importSTEP(f), base = f.name.replace(/\.(step|stp)$/i, ''), sols = s.solids || [];
+    if (sols.length > 1) { const nm = await stepNames(f), ok = nm.length === sols.length; sols.forEach((x, i) => newBody(x, ok && nm[i] ? nm[i] : base + ' ' + (i + 1))); toast(sols.length + ' ayrı gövde olarak alındı · birleştirmek için seçip Birleştir', 3500); }
+    else newBody(sols[0] || s, base);
+    commit('İçe aktar: ' + f.name); fit(); } catch (e) { toast('STEP dosyası okunamadı: ' + (e.message || e)); } }
 
 /* ---- kesit görünümü ---- */
 const SECT = { on: false, ax: 'X', t: .5 };
@@ -2523,6 +2536,7 @@ def('x.move', { n: 'Taşı/Döndür', i: 'move', k: 'M', run: () => startCmd('mo
 def('x.scale', { n: 'Ölçekle', i: 'scale', k: 'S', run: () => startCmd('scale') });
 def('x.mirror', { n: 'Ayna', i: 'mirror', run: () => startCmd('mirror') });
 def('x.pattern', { n: 'Desen', i: 'pattern', run: () => startCmd('pattern') });
+def('x.explode', { n: 'Katılara Ayır', i: 'split', run: () => { const b = BSEL.find(s => s.k === 'body' || s.k === 'face' || s.k === 'edge'); if (b) explodeBody(b.b); } });
 def('x.split', { n: 'Gövde Böl', i: 'split', run: () => { const b = BSEL.find(s => s.b && bodyById(s.b)); splitBody(); if (b && PICK) { PICK.got.push({ k: 'body', b: b.b }); refreshUI(); } } });
 def('x.union', { n: 'Birleştir', i: 'union', k: 'Ctrl U', run: () => startCmd('union') });
 def('x.sub', { n: 'Çıkar', i: 'subtract', k: 'Ctrl B', run: () => startCmd('subtract') });
@@ -2540,9 +2554,10 @@ function ctxIds() {
     if (BSEL.every(s => s.k === 'plane')) return [['x.sk', 'x.oplane'], ['x.delp']];
     if (BSEL.every(s => s.k === 'axis')) return [['x.delp']];
     if (BSEL.some(s => s.k === 'axis')) return [['x.arot', 'x.apat'], ['x.delp']];
+    if ((k === 'edge' || k === 'face') && nSolids(BSEL[0].b) > 1) return [['x.explode'], ['x.move', 'x.vis']];
     if (k === 'edge') return [['x.fil', 'x.cha'], ['x.pperp', 'x.move'], ['x.vis']];
     if (k === 'face') return [[ACT && ACT.k === 'cyl' ? 'x.cyl' : 'x.push', 'x.sk', 'x.shell'], ['x.oplane', 'x.move'], ['x.vis']];
-    return [['x.move', 'x.scale', 'x.mirror', 'x.pattern'], ['x.arot', 'x.apat', 'x.align'], nb > 1 ? ['x.union', 'x.sub', 'x.int'] : ['x.split'], ['x.vis', 'x.hide', 'x.del']]; }
+    return [['x.move', 'x.scale', 'x.mirror', 'x.pattern'], ['x.arot', 'x.apat', 'x.align'], nb > 1 ? ['x.union', 'x.sub', 'x.int'] : [...(nSolids(BSEL.find(s => s.b).b) > 1 ? ['x.explode'] : []), 'x.split'], ['x.vis', 'x.hide', 'x.del']]; }
   if (selRegion) return [['x.ext', 'x.rev', 'x.loft', 'x.emb'], ['x.move', 'x.sked'], ['x.skhide', 'x.skdel']];
   if (selSk) return [['x.move', 'x.sked'], ['x.skhide', 'x.skdel']];
   return null;
@@ -2627,7 +2642,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6, ortho: 0 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.7 · by Aydın SÖĞÜT', run: () => toast('ascad 5.7 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 5.8 · by Aydın SÖĞÜT', run: () => toast('ascad 5.8 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -2863,7 +2878,7 @@ HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
