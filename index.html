@@ -1163,7 +1163,9 @@ ov.addEventListener('pointerdown', e => {
   const drawer = e.pointerType !== 'touch' || !penSeen;
   if (T && (drawer || T.id === 'measure')) { G = { kind: 'tool', x0: x, y0: y, x, y }; toolDown(x, y); }
   else if (ed && drawer) { G = { kind: 'edit', x0: x, y0: y, x, y }; editDown(x, y); }
-  else G = { kind: 'tap', x0: x, y0: y, x, y };
+  else { G = { kind: 'tap', x0: x, y0: y, x, y }; const g0 = G;
+    if (e.pointerType !== 'mouse' && !ed && !PICK) g0.lp = setTimeout(() => { if (G !== g0 || g0.moved) return; const h = RC && pickBody(x, y);
+      if (h && h.b && h.k !== 'plane' && h.k !== 'axis') { g0.long = true; selSk = null; selRegion = null; BSEL = [{ k: 'body', b: h.b }]; setupAct(); refreshUI(); dirty(); if (navigator.vibrate) navigator.vibrate(15); } }, 550); }
   dirty();
 });
 ov.addEventListener('pointermove', e => {
@@ -1178,7 +1180,7 @@ ov.addEventListener('pointermove', e => {
   }
   if (G.kind === 'orbit') { if (!G.pv) G.pv = pivotAt(G.x0 ?? x, G.y0 ?? y); return orbit(dx, dy, G.pv); }
   if (G.kind === 'pan') return panBy(dx, dy);
-  if (G.kind === 'tap') { if (G.moved) G.kind = 'orbit'; return; }
+  if (G.kind === 'tap') { if (G.moved) { clearTimeout(G.lp); G.kind = 'orbit'; } return; }
   if (G.kind === 'act') return actDrag(G.h, G.x0, G.y0, x, y);
   if (G.kind === 'tool') return toolMove(x, y);
   if (G.kind === 'edit') return editMove(x, y, dx, dy);
@@ -1190,13 +1192,13 @@ const endPtr = e => {
   if (g.kind === 'tool') toolUp(x, y, g);
   else if (g.kind === 'edit') editUp(x, y, g);
   else if (g.kind === 'act') { if (g.moved && ACT && ACT.dir) actOk(true); }
-  else if (g.kind === 'tap' && !g.moved) homeTap(x, y);
+  else if (g.kind === 'tap' && !g.moved) { clearTimeout(g.lp); if (!g.long) homeTap(x, y); }
   else if (g.rc && !g.moved && ed) { if (!(T && cancelStep())) exitSketch(); } // sağ tık: yarım çizgiyi bitir, yoksa çizimden çık
   dirty();
 };
 ov.addEventListener('pointerup', endPtr); ov.addEventListener('pointercancel', endPtr);
 function abortGesture(g = G) { // ikinci parmak gelince yarım kalan işi geri al
-  if (!g) return;
+  if (!g) return; clearTimeout(g.lp);
   if (g.kind === 'tool' && g.placed && T && T.pts.length === 1) { T.pts = []; if (TOOLS[T.id].chain) T.start = null; renderVals(); }
   if (g.kind === 'tool' && T) { T.corner = null; T.free = null; if (g.trimmed) commit('Kırp'); }
   if (g.kind === 'edit' && g.snap) { restoreEd(g.snap); touch(ed); }
@@ -1697,6 +1699,17 @@ function setupAct() {
   const b0 = BSEL[0].b, same = BSEL.every(s => s.b === b0 && s.k === BSEL[0].k);
   if (!same) return;
   if ((BSEL[0].k === 'face' || BSEL[0].k === 'edge') && nSolids(b0) > 1) { toast('Bu gövde ' + nSolids(b0) + ' ayrı katıdan oluşuyor (iç içe) · önce soldan "Katılara Ayır", sonra gerekirse Birleştir', 4500); return; }
+  if (BSEL[0].k === 'face' && BSEL.length > 1) {
+    const fs = BSEL.map(s => ({ i: s.i, f: faceInfo(b0, s.i) })); if (!fs.every(q => q.f.planar)) return toast('Birden çok yüzey: yalnız düz yüzeyler birlikte ötelenir');
+    ACT = { k: 'push', name: fs.length + ' yüzey öteleme', base: fs[0].f.ctr, dir: fs[0].f.n, val: 0, F: [['V', 'Mesafe', 'mm']],
+      calc(v) { const sh = shapeOf(bodyById(b0)); let r = sh;
+        // her yüzey kendi yönünde düz uzatılır (Shapr'da da çoklu öteleme tek mesafedir)
+        for (const q of fs) { const pr = RC.basicFaceExtrusion(sh.faces[q.i].clone(), new RC.Vector(q.f.n.clone().multiplyScalar(v).toArray())); r = v > 0 ? r.fuse(pr) : r.cut(pr); }
+        try { r = r.simplify(); } catch (_) {}
+        return { shape: r, target: b0, hide: [b0] }; },
+      apply(r) { setBody(r.target, r.shape); } };
+    return;
+  }
   if (BSEL[0].k === 'face' && BSEL.length === 1) {
     const fi = faceInfo(b0, BSEL[0].i); if (!fi.planar) return setupCyl(b0, BSEL[0].i);
     const fIdx = BSEL[0].i;
@@ -2543,6 +2556,11 @@ def('x.loft', { n: 'Geçiş', i: 'loft', run: () => loftCmd() });
 def('x.sked', { n: 'Çizimi Düzenle', i: 'sketch', run: () => enterSketch(selSketch()) });
 def('x.skhide', { n: 'Çizimi Gizle', i: 'items', run: () => { const s = selSketch(); s.hidden = true; selRegion = null; selSk = null; ACT = null; clearPrev(false); commit('Gizle'); } });
 def('x.skdel', { n: 'Çizimi Sil', i: 'del', k: 'Del', run: () => delSketch(selSketch().id) });
+// Shapr: yüzey seçiliyken Yuvarlat/Pah, o yüzeyin bütün kenarlarına uygulanır
+const faceEdges = () => { const out = []; for (const s of BSEL.filter(q => q.k === 'face')) { const c = SH.get(s.b); if (!c) continue; for (const e of c.mi.eds) if (!e.seam && e.adj.includes(s.i) && !out.some(o => o.b === s.b && o.i === e.i)) out.push({ k: 'edge', b: s.b, i: e.i }); } return out; };
+const faceBevel = mode => { const E = faceEdges(); if (!E.length) return; BSEL = E; setupAct(); if (ACT && ACT.k === 'fillet') { ACT.mode = mode; ACT.val = 0; } refreshUI(); dirty(); focusVal(); };
+def('x.ffil', { n: 'Kenarları Yuvarlat', i: 'fil3', run: () => faceBevel('Yuvarlat') });
+def('x.fcha', { n: 'Kenarları Pah', i: 'chamfer', run: () => faceBevel('Pah') });
 def('x.push', { n: 'Yüzey Öteleme', i: 'oface', run: () => focusVal() });
 def('x.cyl', { n: 'Çapı Değiştir', i: 'circle', run: () => focusVal() });
 def('x.sk', { n: 'Çizim', i: 'sketch', run: () => newSketch() });
@@ -2575,7 +2593,7 @@ function ctxIds() {
     if (BSEL.some(s => s.k === 'axis')) return [['x.arot', 'x.apat'], ['x.delp']];
     if ((k === 'edge' || k === 'face') && nSolids(BSEL[0].b) > 1) return [['x.explode'], ['x.move', 'x.vis']];
     if (k === 'edge') return [['x.fil', 'x.cha'], ['x.pperp', 'x.move'], ['x.vis']];
-    if (k === 'face') return [[ACT && ACT.k === 'cyl' ? 'x.cyl' : 'x.push', 'x.sk', 'x.shell'], ['x.oplane', 'x.move'], ['x.vis']];
+    if (k === 'face') return [[ACT && ACT.k === 'cyl' ? 'x.cyl' : 'x.push', 'x.sk', 'x.shell'], ['x.ffil', 'x.fcha'], ['x.oplane', 'x.move'], ['x.vis']];
     return [['x.move', 'x.scale', 'x.mirror', 'x.pattern'], ['x.arot', 'x.apat', 'x.align'], nb > 1 ? ['x.union', 'x.sub', 'x.int'] : [...(nSolids(BSEL.find(s => s.b).b) > 1 ? ['x.explode'] : []), 'x.split'], ['x.vis', 'x.hide', 'x.del']]; }
   if (selRegion) return [['x.ext', 'x.rev', 'x.loft', 'x.emb'], ['x.move', 'x.sked'], ['x.skhide', 'x.skdel']];
   if (selSk) return [['x.move', 'x.sked'], ['x.skhide', 'x.skdel']];
@@ -2661,7 +2679,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6, ortho: 0 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.0 · by Aydın SÖĞÜT', run: () => toast('ascad 6.0 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.1 · by Aydın SÖĞÜT', run: () => toast('ascad 6.1 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -2897,7 +2915,7 @@ HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { THREE, rayAt, scr, camera, fitTop, importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { C, okShape, IMPL, closeFly, THREE, rayAt, scr, camera, fitTop, importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
