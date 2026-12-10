@@ -2019,7 +2019,13 @@ function okShape(sh) {
   try { const OC = RC.getOC(), a = new OC.BRepCheck_Analyzer(sh.wrapped, true), ok = a.IsValid(); a.delete(); return ok && sh.faces.length > 0; } catch (e) { return false; }
 }
 const errText = e => e && e.message && !/^\[object/.test(String(e.message)) ? String(e.message).slice(0, 80) : 'geometri bu ölçüyü kaldırmıyor';
-function runCalc(v) { const r = ACT.calc(v); for (const sh of r.shapes || [r.shape]) if (!okShape(sh)) throw new Error('sonuç bozuk çıktı'); return r; }
+// yüzey çekme / delik / yuvarlatma parçayı bölmemeli ya da yok etmemeli (Shapr gibi: parça tek bütün kalır)
+const SPLITCHK = new Set(['push', 'cyl', 'fillet']);
+function runCalc(v) { const r = ACT.calc(v); if (!r) throw new Error('bu ölçü olmuyor');
+  for (const sh of r.shapes || [r.shape]) if (!sh || !okShape(sh)) throw new Error('sonuç bozuk çıktı');
+  if (SPLITCHK.has(ACT.k) && r.shape && r.target) { const n0 = nSolids(r.target), n1 = r.shape.solids.length;
+    if (n1 === 0) throw new Error('parça yok oluyor'); if (n1 > n0) throw new Error('parça bölünüyor'); }
+  return r; }
 // canlı önizleme: çekerken her 120 ms'de bir hesaplanır; olmayan ölçüde son çalışan ölçü gösterilir
 let pvT = 0, pvPend = false, pvGap = 120;
 function livePrev() {
@@ -2288,7 +2294,18 @@ async function techDrawing() {
   await needEngine(); const S = (DOC.bodies || []).filter(b => !b.hidden).map(shapeOf); if (!S.length) return toast('Önce bir gövde oluştur');
   toast('Teknik resim hazırlanıyor…'); await new Promise(r => setTimeout(r, 30));
   const sh = S.length === 1 ? S[0] : RC.makeCompound(S.map(s => s.clone()));
-  const V = [['front', 'ÖN GÖRÜNÜŞ'], ['top', 'ÜST GÖRÜNÜŞ'], ['left', 'SOL GÖRÜNÜŞ'], [new RC.ProjectionCamera([0, 0, 0], [-1, 1, -1]), 'İZOMETRİK']].map(([c, n]) => { const d = RC.drawProjection(sh, c); return { n, d, bb: d.visible.boundingBox }; });
+  // kamera yönü = parçadan göze. replicad'in hazır 'top'u alttan, 'left'i sağdan bakıyordu: kendi kameralarımız (ilk açı izdüşümü)
+  const PC = (d, x) => new RC.ProjectionCamera([0, 0, 0], d, x);
+  const V = [[PC([0, -1, 0], [1, 0, 0]), 'ÖN GÖRÜNÜŞ', 1], [PC([0, 0, 1], [1, 0, 0]), 'ÜST GÖRÜNÜŞ', 1], [PC([-1, 0, 0], [0, -1, 0]), 'SOL GÖRÜNÜŞ', 1], [PC([1, -1, 1]), 'İZOMETRİK', 0]].map(([c, n, dimd]) => { const d = RC.drawProjection(sh, c); return { n, d, bb: d.visible.boundingBox, cam: dimd ? c : null }; });
+  // iç ölçüler: tam silindirler (delik ve mil) → çap ve merkezin konumu; yarım silindirlerin parçaları alanla birleştirilir
+  const CYL = new Map(), V3 = (a, b, c) => new THREE.Vector3(a, b, c);
+  for (const s0 of S) for (const f of s0.faces) { try { if (f.geomType !== 'CYLINDRE') continue; const OC = RC.getOC(), ad = new OC.BRepAdaptor_Surface(f.wrapped, true), cy = ad.Cylinder(), ax = cy.Axis(), l = ax.Location(), dd = ax.Direction(), r = cy.Radius(); ad.delete();
+    const d = V3(dd.X(), dd.Y(), dd.Z()).normalize(); if (d.x + d.y + d.z < 0) d.negate(); const o = V3(l.X(), l.Y(), l.Z()), oc = o.clone().addScaledVector(d, -o.dot(d));
+    const bb = fbox(f); let t0 = Infinity, t1 = -Infinity; for (const xx of [0, 1]) for (const yy of [0, 1]) for (const zz of [0, 1]) { const t = V3(bb[xx][0], bb[yy][1], bb[zz][2]).dot(d); t0 = Math.min(t0, t); t1 = Math.max(t1, t); }
+    const p = f.pointOnSurface(.5, .5), nn = f.normalAt(p), pv = V3(p.x, p.y, p.z), rad = pv.clone().sub(oc).addScaledVector(d, -pv.clone().sub(oc).dot(d));
+    const key = [r, oc.x, oc.y, oc.z, d.x, d.y, d.z].map(q => Math.round(q * 100)).join(',');
+    const e = CYL.get(key) || { r, oc, d, area: 0, t0, t1, hole: V3(nn.x, nn.y, nn.z).dot(rad) < 0 }; e.area += RC.measureArea(f); e.t0 = Math.min(e.t0, t0); e.t1 = Math.max(e.t1, t1); CYL.set(key, e); } catch (_) {} }
+  const ROUND = [...CYL.values()].filter(e => e.area > .9 * 2 * Math.PI * e.r * Math.max(1e-6, e.t1 - e.t0));
   const W = 297, Hh = 210, m = 12, tb = 22, cw = (W - 3 * m) / 2, ch = (Hh - tb - 3 * m) / 2;
   const maxW = Math.max(...V.slice(0, 3).map(v => v.bb.width)), maxH = Math.max(...V.slice(0, 3).map(v => v.bb.height));
   const sc = [1, .5, .2, .1, .05, .02, .01, 2, 5, 10].sort((a, b) => b - a).find(s => maxW * s <= cw * .85 && maxH * s <= ch * .8) || .01;
@@ -2300,7 +2317,21 @@ async function techDrawing() {
       const ar = (x1, y1, dx, dy) => `<path d="M${x1} ${y1} l${dx * 1.8 - dy * .6} ${dy * 1.8 + dx * .6} l${dy * 1.2} ${-dx * 1.2}z" fill="#333"/>`;
       return `<g><line x1="${x}" y1="${y + h + 1}" x2="${x}" y2="${hy + 1.5}" ${A}/><line x1="${x + w}" y1="${y + h + 1}" x2="${x + w}" y2="${hy + 1.5}" ${A}/><line x1="${x}" y1="${hy}" x2="${x + w}" y2="${hy}" ${A}/>${ar(x, hy, 1, 0)}${ar(x + w, hy, -1, 0)}<text x="${x + w / 2}" y="${hy - 1}" ${T}>${fmt(vb[2], 1)}</text>
         <line x1="${x - 1}" y1="${y}" x2="${vx - 1.5}" y2="${y}" ${A}/><line x1="${x - 1}" y1="${y + h}" x2="${vx - 1.5}" y2="${y + h}" ${A}/><line x1="${vx}" y1="${y}" x2="${vx}" y2="${y + h}" ${A}/>${ar(vx, y, 0, 1)}${ar(vx, y + h, 0, -1)}<text x="${vx - 1}" y="${y + h / 2}" ${T} transform="rotate(-90 ${vx - 1} ${y + h / 2})">${fmt(vb[3], 1)}</text></g>`; })();
-    return dim + `<text x="${cx + cw / 2}" y="${cy + 4}" font-size="3.2" text-anchor="middle" fill="#222" font-family="sans-serif">${v.n}</text><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb.join(' ')}" overflow="visible"><g fill="none" stroke="#9a9a9a" stroke-width="${.18 / s}" stroke-dasharray="${1.5 / s} ${1 / s}">${paths(v.d.hidden)}</g><g fill="none" stroke="#111" stroke-width="${.35 / s}">${paths(v.d.visible)}</g></svg>`; };
+    // delik/mil: merkez çizgisi, Ø yazısı, sol kenardan ve alt kenardan merkez ölçüsü
+    const inner = !v.cam ? '' : (() => { const X = V3(...v.cam.xAxis.toTuple ? v.cam.xAxis.toTuple() : [v.cam.xAxis.x, v.cam.xAxis.y, v.cam.xAxis.z]), Y = V3(...v.cam.yAxis.toTuple ? v.cam.yAxis.toTuple() : [v.cam.yAxis.x, v.cam.yAxis.y, v.cam.yAxis.z]), D = X.clone().cross(Y);
+      const A = 'stroke="#333" stroke-width=".18"', C = 'stroke="#555" stroke-width=".15" stroke-dasharray="3 .8 .6 .8"', T = 'font-size="2.4" fill="#111" font-family="sans-serif" text-anchor="middle"';
+      const hs = ROUND.filter(e => Math.abs(e.d.dot(D)) > .999).sort((a, b) => b.r - a.r).slice(0, 6); let out = '', kx = 0, ky = 0; const seen = new Set();
+      for (const e of hs) { const cu = e.oc.dot(X), cv = e.oc.dot(Y), sx = x + (cu - vb[0]) * s, sy = y + (-cv - vb[1]) * s, rr = e.r * s;
+        if (sx < x - 1 || sx > x + w + 1 || sy < y - 1 || sy > y + h + 1) continue;
+        out += `<line x1="${sx - rr - 1.5}" y1="${sy}" x2="${sx + rr + 1.5}" y2="${sy}" ${C}/><line x1="${sx}" y1="${sy - rr - 1.5}" x2="${sx}" y2="${sy + rr + 1.5}" ${C}/>`;
+        const lx = sx + rr * .7071, ly = sy - rr * .7071, tx = lx + 5, ty = ly - 4;
+        out += `<line x1="${lx}" y1="${ly}" x2="${tx}" y2="${ty}" ${A}/><line x1="${tx}" y1="${ty}" x2="${tx + 9}" y2="${ty}" ${A}/><text x="${tx + 4.5}" y="${ty - .8}" ${T}>Ø${fmt(2 * e.r, 1)}</text>`;
+        const pk = Math.round(cu * 10) + ',' + Math.round(cv * 10); if (seen.has(pk)) continue; seen.add(pk);
+        const dx = cu - vb[0], dyv = cv + (vb[1] + vb[3]), hy = y + h + 11 + kx++ * 4.5, rx = x + w + 5 + ky++ * 4.5;
+        out += `<line x1="${sx}" y1="${sy}" x2="${sx}" y2="${hy + 1.5}" stroke="#888" stroke-width=".12"/><line x1="${x}" y1="${hy}" x2="${sx}" y2="${hy}" ${A}/><text x="${(x + sx) / 2}" y="${hy - .8}" ${T}>${fmt(dx, 1)}</text>`;
+        out += `<line x1="${sx}" y1="${sy}" x2="${rx + 1.5}" y2="${sy}" stroke="#888" stroke-width=".12"/><line x1="${rx}" y1="${y + h}" x2="${rx}" y2="${sy}" ${A}/><text x="${rx + 2.2}" y="${(y + h + sy) / 2}" ${T} transform="rotate(-90 ${rx + 2.2} ${(y + h + sy) / 2})">${fmt(dyv, 1)}</text>`; }
+      return out; })();
+    return dim + inner + `<text x="${cx + cw / 2}" y="${cy + 4}" font-size="3.2" text-anchor="middle" fill="#222" font-family="sans-serif">${v.n}</text><svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${vb.join(' ')}" overflow="visible"><g fill="none" stroke="#9a9a9a" stroke-width="${.18 / s}" stroke-dasharray="${1.5 / s} ${1 / s}">${paths(v.d.hidden)}</g><g fill="none" stroke="#111" stroke-width="${.35 / s}">${paths(v.d.visible)}</g></svg>`; };
   const iso = V[3], isoS = Math.min(cw * .85 / iso.bb.width, ch * .8 / iso.bb.height);
   const bx = new THREE.Box3(); (DOC.bodies || []).forEach(b => { if (!b.hidden) { const bb = bboxOf(b.id); if (bb) bx.union(bb); } }); const sz = bx.getSize(new THREE.Vector3());
   const today = new Date().toLocaleDateString('tr-TR');
@@ -2690,7 +2721,7 @@ const MENUS = {
   'Öğe': () => { const s = curSk(); return [{ n: 'Yeni çizim', run: newSketch }, { n: 'Çizimi düzenle', dis: !s || !!ed, run: () => enterSketch(s) }, { n: 'Yeniden adlandır', dis: !s, run: () => renameSk(s) }, { n: s && s.hidden ? 'Göster' : 'Gizle', dis: !s, run: () => { s.hidden = !s.hidden; commit(s.hidden ? 'Gizle' : 'Göster'); } }, { n: 'Çizimi sil', dis: !s, run: () => delSketch(s.id) }]; },
   'Görünüm': () => [...Object.keys(VIEWS).slice(0, 1).concat(['Ön', 'Sağ']).map(v => ({ n: v + ' görünüm', run: () => viewTo(v) })), { n: 'İzometrik', run: () => camTo({ az: -Math.PI / 3, el: Math.PI / 6, ortho: 0 }) }, { n: 'Sığdır', k: 'F', run: () => fit() }, { n: 'Üstten bak ve sığdır', k: 'Boşluk', run: fitTop }, '-',
     { n: 'Menü yazıları', chk: SET.labels, run: () => { SET.labels = !SET.labels; saveSet(); applySet(); } }, { n: 'Izgara ve eksenler', chk: SET.axes, run: C.axes.run }, { n: 'Yakalama', chk: SET.snap, run: C.snap.run }],
-  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.2 · by Aydın SÖĞÜT', run: () => toast('ascad 6.2 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
+  'Yardım': () => [{ n: 'Nasıl çizilir', run: helpSketch }, { n: 'Klavye kısayolları', run: helpKeys }, '-', { n: 'Hakkında: ascad 6.3 · by Aydın SÖĞÜT', run: () => toast('ascad 6.3 · ücretsiz 3B CAD · by Aydın SÖĞÜT', 3500) }],
 };
 $('#mnu').innerHTML = Object.keys(MENUS).map(k => `<button class="tb" data-dd="${k}">${k}</button>`).join('');
 $('#mnu').addEventListener('click', e => { const b = e.target.closest('[data-dd]'); if (b) openDD(b, MENUS[b.dataset.dd]()); });
@@ -2926,7 +2957,7 @@ HIS.list = [{ label: 'Açılış', s: snapshot(), t: Date.now() }]; HIS.i = 0;
 applySet(); resize(); afterChange(); if (DOC.sketches.length) fit();
 $('#load').hidden = true;
 setTimeout(() => engine().then(() => { if ((DOC.bodies || []).length) fit(); }, e => console.warn(e)), 200);
-window.__cad = { C, okShape, IMPL, closeFly, THREE, rayAt, scr, camera, fitTop, importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
+window.__cad = { runCalc, C, okShape, IMPL, closeFly, THREE, rayAt, scr, camera, fitTop, importSTEPFile, explodeBody, nSolids, stepNames, actCancel, meshInfo, buildVis, okShape, offsetFace, chainOffset, faceInfo, newBody, shapeOf, syncBodies, AX, axisCmd, alignCmd, replaceFaceCmd, embossCmd, textAt, ensureFont, addAxis, sweepCmd, offPrev, offApply, projectTap, drawingCurves, chainFrom, PL, splitBody, loftCmd, techDrawing, visPanel, pickTap, get PICK() { return PICK; }, addPlane, get DOC() { return DOC; }, get BSEL() { return BSEL; }, set BSEL(v) { BSEL = v; }, get ACT() { return ACT; }, get RC() { return RC; }, startCmd, setupAct, actOk, zipOne, livePrev, pickBody, engine, SH, homeTap, get selRegion() { return selRegion; }, set selRegion(v) { selRegion = v; }, get ed() { return ed; }, get T() { return T; }, sel, SET, cam, P, scrToL, newSketch, enterSketch, exitSketch, setTool, placePoint, commit, undo, redo, regions, cache, trimAt, fit, toW, snap, dimList };
 
 </script>
 </body>
