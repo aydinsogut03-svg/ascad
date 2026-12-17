@@ -1,0 +1,31 @@
+name: APK derle
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Uygulama dosyalarını APK içine koy
+        run: |
+          mkdir -p android/app/src/main/assets
+          # index.html tek dosya: motor, three ve yazı tipi içinde
+          cp index.html manifest.json icon-*.png android/app/src/main/assets/
+          echo "APP_VERSION=$(grep -o 'Hakkında: ascad [0-9][0-9.]*' index.html | head -1 | awk '{print $3}')" >> $GITHUB_ENV
+      - name: Derle
+        run: gradle -p android assembleRelease --no-daemon
+      - name: Yayınla
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$APP_VERSION
+          cp android/app/build/outputs/apk/release/app-release.apk ascad.apk
+          gh release delete apk --yes --cleanup-tag || true
+          gh release create apk ascad.apk --title "ascad $V (Android APK)" --notes "ascad $V · internet gerekmez · by Aydın SÖĞÜT"
+      - uses: actions/upload-artifact@v4
+        with: { name: ascad-apk, path: ascad.apk }
